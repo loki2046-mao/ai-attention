@@ -1,0 +1,15 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+*.app/
+*.dmg
+*.zip
+.env
+.env.*
+.venv/
+.ai-attention/
+.yuliang-workshop.json
+.from-workshop.json
+references/my-version.md
+macos/build/
+工作台示例-*.html
