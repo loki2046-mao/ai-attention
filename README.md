@@ -4,9 +4,61 @@
 
 余量把本机能读到的 AI 任务、待决定事项和可用额度集中到 Mac 菜单栏。打开工作台，可以换形象、设专注时长，也可以让两个模型先互相改稿，由负责人把结论带回来。
 
-[下载读者安装包 ai-attention.zip](https://github.com/loki2046-mao/ai-attention/releases/latest/download/ai-attention.zip) · [分工具安装说明](ai-attention/references/clients.md) · [非商业许可与署名](#许可与署名)
+[下载读者安装包 ai-attention.zip](https://github.com/loki2046-mao/ai-attention/releases/latest/download/ai-attention.zip) · [看开会过程](#两个-ai-怎么自己开会) · [首次安装](#第一次用) · [Mac 启动](#在-mac-上启动) · [分工具安装说明](ai-attention/references/clients.md) · [非商业许可与署名](#许可与署名)
 
-![离线示例工作台，包含正在执行的任务、一项等你决定的问题和可换形象的成员](docs/workbench.jpg)
+解压后，在浏览器打开 **ai-attention/先点这里.html** 就能试下面的工作台。图中用的是示例任务，点图片可放大。Mac 菜单栏需要另外[在本机构建](ai-attention/macos/README.md)。
+
+![工作台中有六个工位，右侧消息簿把等你回答的事放在新回复前面](docs/workbench.jpg)
+
+## 只用一个 AI，也有两种消息
+
+Codex 发来两条消息。**「竖版预览已导出」** 可以等你有空再看。**「片头要不要留倒计时？」** 会影响横竖两个版本，得先选一个。
+
+点工作台的「只看一个 AI」，就能在消息簿里看到这两件事。在 Mac 菜单栏可以直接选方案，也可以让它半小时后再提醒。
+
+<p align="center">
+  <a href="docs/one-ai.png"><img src="docs/one-ai.png" width="350" align="top" alt="只看 Codex，消息簿分开显示一条等你回答和一条新回复"></a>
+  <a href="docs/menu-decision.png"><img src="docs/menu-decision.png" width="350" align="top" alt="菜单栏浅色面板可选保留倒计时、直接切正片或稍后 30 分钟"></a>
+</p>
+
+## 两个 AI 怎么自己开会
+
+**工作台 → 开会 → 来回讨论 → 演示这场讨论**。这次的议题是，怎么拍一段让人关掉声音也能看懂的 AI 会议？
+
+Gemini Neon 提议用片头倒计时举例。Opus 5.5 建议干脆拍它们自己这场会。改完分镜，Opus 又追问，光看次数，谁知道哪句话改了？于是第二版把前后的原话都放进画面。最后，负责人 Codex 把方案交给你决定。中途你可以继续写稿。
+
+<p align="center">
+  <a href="docs/meeting-dialogue.png"><img src="docs/meeting-dialogue.png" width="350" align="top" alt="Gemini Neon 提案，Opus 5.5 两轮评审，修改后的分镜交回 Codex"></a>
+  <a href="docs/meeting-decision.png"><img src="docs/meeting-decision.png" width="350" align="top" alt="负责人 Codex 汇总后只留一个选择，是否就拍这场会"></a>
+</p>
+
+离线演示走两轮预写对白，实际调用 **0 次**。想用自己的材料开会，需要配置 Codex 和 Antigravity，确认模型权限、可用额度和要发送的内容。[真实会议的运行条件](#在-mac-上启动)
+
+## 还剩多少额度，什么时候重置
+
+点菜单栏里的「成员」看谁在干活，再到「额度」展开一家。图里的 Codex 有 5 小时和每周两个窗口，Cola 显示月度通用积分。各家的数据以本机能读到的为准。
+
+<p align="center">
+  <a href="docs/menu-members.png"><img src="docs/menu-members.png" width="350" align="top" alt="深色成员面板列出进行中的两件事，以及 Codex 和 Cola 的两条新动态"></a>
+  <a href="docs/menu-quota.png"><img src="docs/menu-quota.png" width="350" align="top" alt="展开 Codex 查看 5 小时和每周的剩余额度与重置时间，Cola 显示月度通用积分"></a>
+</p>
+
+### 先让我把这段写完
+
+点左下角的「专注 45 分钟」。图中从 21:15 到 22:00，蓝点和额度都收起来，两件任务继续跑。专注只管余量自己的提醒，其他应用的弹窗要在各自的设置里调整。
+
+<p align="center">
+  <a href="docs/menu-focus.png"><img src="docs/menu-focus.png" width="404" align="top" alt="专注到 22 点，额度和新动态收起，只显示两件正在执行的事"></a>
+</p>
+
+## 换个工位，再搭自己的面板
+
+点「换形象」，选一个成员，试试「像素办公室」里的电量兔。想搭自己的面板，回到顶部点「改成我的」，选平时用的工具。这里用 WorkBuddy 演示首次安装。试穿效果刷新后会还原。
+
+<p align="center">
+  <a href="docs/wardrobe.png"><img src="docs/wardrobe.png" width="350" align="top" alt="形象图鉴中为 Codex 选择像素办公室里的电量兔"></a>
+  <a href="docs/setup-workbuddy.png"><img src="docs/setup-workbuddy.png" width="350" align="top" alt="改成我的面板，选择 WorkBuddy 和首次安装，显示 ZIP 导入路径"></a>
+</p>
 
 ## 第一次用
 
@@ -26,7 +78,7 @@
 
 > 用 ai-attention 带我做一套自己的余量。在本机运行 scripts/start.py，打开完整的离线工作台，带我试一次只看一个 AI。保留原版，在个人副本里把专注时长改成 25 分钟，首页隐藏额度。重开检查设置，告诉我怎么撤回。先不要读取真实会话、安装应用、开会或开自启。
 
-## 我用 Mac，想直接跑
+## 在 Mac 上启动
 
 在解压的目录里双击「开始使用.command」。也可以在含 SKILL.md 的目录运行以下命令。
 
@@ -40,7 +92,7 @@ python3 -I -B scripts/start.py
 - **本机工作台**按 Mac 测试，需要 Python 3.10+ 和 sqlite3。可用来源因应用版本、权限、缓存及时效而异。
 - **菜单栏**需要 macOS 14+ 和 Xcode 15+ 对应的 Swift 命令行工具及 SDK。源码在你的 Mac 上构建，采用本地签名，未做开发者公证。遇到系统提示请先核对代码和来源，无需关闭系统安全检查。详见[构建说明](ai-attention/macos/README.md)。
 - **进度和额度**按已有权限读取受支持的本机索引、执行日志、缓存和可见侧栏。额度不全时不会推算余额。新回复与待决定分开显示，专注只调整余量自己的提醒。已有桌面对话不由余量接管。
-- **后台任务和会议**需另外配置已登录的 Codex 和 Antigravity 命令行及模型访问权限。要派文字任务可选其中一个。片中来回讨论需要两者配合。示例以 Codex 为负责人，通过反重力调用 Gemini Neon 和 Claude Opus 5.5。真实讨论会消耗订阅额度，也可能产生费用。保持 Mac 唤醒并联网，结束后到「查看会议」看结论。
+- **后台任务和会议**需另外配置已登录的 Codex 和 Antigravity 命令行及模型访问权限。要派文字任务可选其中一个。上图所示的两轮讨论需要两者配合。示例以 Codex 为负责人，通过反重力调用 Gemini Neon 和 Claude Opus 5.5。真实讨论会消耗订阅额度，也可能产生费用。保持 Mac 唤醒并联网，结束后到「查看会议」看结论。
 
 ## 个人数据和排查
 
