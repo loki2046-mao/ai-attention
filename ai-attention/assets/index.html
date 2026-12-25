@@ -768,7 +768,7 @@ async function update(){
  handleRoute()
  }catch{
  failures++;
- $('error').textContent=failures<3?'暂时无法更新，正在自动检查。':'本页数据已过期。若服务已重启，请从菜单栏或「余量.command」打开新页面。';
+ $('error').textContent=failures<3?'暂时无法更新，正在自动检查。':'本页数据已过期。若服务已重启，请从余量托盘或菜单栏打开新页面。';
  if(data)$('signal').textContent='当前状态待核实';
  if($('usageView').open)drawUsage()
  }finally{
@@ -1524,7 +1524,7 @@ async function readSeats(){
  seatPrevious='';$('sendTask').disabled=true;$('taskCards').replaceChildren();
  if($('sessions').open){
  seatFailures++;
- $('taskNotice').textContent=seatFailures<3?'面板连接已断开，暂时停止派发。':'面板连接已断开，请从菜单栏或「余量.command」重新打开，先核对任务。';
+ $('taskNotice').textContent=seatFailures<3?'面板连接已断开，暂时停止派发。':'面板连接已断开，请从余量托盘或菜单栏重新打开，先核对任务。';
  seatTimer=setTimeout(readSeats,[2000,5000,15000,30000][Math.min(seatFailures-1,3)])
  }
  }

@@ -68,8 +68,12 @@ def normalize(data, at):
 def refresh_ag():
     exe=next((p for p in (HOME/'.local/bin/agy',Path('/opt/homebrew/bin/agy'),Path('/usr/local/bin/agy'))
               if p.is_file() and os.access(p,os.X_OK)),None)
+    if os.name=='nt':
+        import winhost
+        exe=winhost.binary('agy')
     if not exe:return
     env={k:v for k,v in os.environ.items() if k in ('HOME','USER','LOGNAME','TMPDIR','LANG','PATH','SHELL','LC_ALL','LC_CTYPE')}
+    if os.name=='nt':env=winhost.client_env()
     # No prompts, account secrets, application installs or model fallbacks.
     with tempfile.TemporaryDirectory(prefix='yl-quota-') as wd:
         reply=subprocess.run([str(exe),'usage','--json'],env=env,cwd=wd,stdin=subprocess.DEVNULL,

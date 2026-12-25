@@ -1,4 +1,4 @@
 interface:
   display_name: "余量 · 做自己的 AI 工作台"
-  short_description: "先打开整套工作台看示例，再接入这台电脑，定制自己的 Mac 菜单栏"
-  default_prompt: "用 $ai-attention 一步步教我用自己的余量。先打开完整的离线工作台，带我试一项功能。接入这台电脑的数据前先问我。"
+  short_description: "先打开整套工作台看示例，再接入这台电脑，定制 Mac 菜单栏或 Windows 托盘"
+  default_prompt: "用 $ai-attention 一步步教我用自己的余量。自动识别本机系统，先打开完整的离线工作台，带我试一项功能。接入这台电脑的数据前先问我。"

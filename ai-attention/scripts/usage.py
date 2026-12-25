@@ -11,6 +11,10 @@ from functools import lru_cache
 from pathlib import Path
 
 PULSE = Path.home() / 'Library/Application Support/Codex Pulse'
+import os
+if os.name=='nt':
+    import winhost
+    PULSE=winhost.support()/'Codex Pulse'
 BEIJING = timezone(timedelta(hours=8))
 WINDOWS = {300: 'fiveHour', 10080: 'week'}
 

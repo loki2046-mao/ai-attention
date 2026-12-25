@@ -33,12 +33,33 @@ class _ACP:
         self.pending = bytearray()
         self.reply = []
         self.length = 0
+        if os.name=='nt':
+            import queue,threading
+            self.blocks=queue.Queue(maxsize=64)
+            self.stop=threading.Event()
+            def drain():
+                while not self.stop.is_set():
+                    try:chunk=self.reader.read(65536)
+                    except (ValueError,OSError):chunk=b''
+                    while not self.stop.is_set():
+                        try:self.blocks.put(chunk,timeout=.25);break
+                        except queue.Full:pass
+                    if not chunk:return
+            threading.Thread(target=drain,daemon=True).start()
+            return
         for stream in (self.reader, self.writer):
             os.set_blocking(stream.fileno(), False)
         self.poll.register(self.reader, selectors.EVENT_READ)
 
     def _wait(self):
         remaining = self.deadline - time.monotonic()
+        if os.name=='nt':
+            from queue import Empty
+            try:data=self.blocks.get(timeout=max(0,remaining))
+            except Empty:raise TimeoutError
+            if not data:raise EOFError
+            self.pending.extend(data)
+            return False
         if remaining <= 0 or not (events := self.poll.select(remaining)):
             raise TimeoutError
         writable = False
@@ -58,6 +79,22 @@ class _ACP:
         # The encoded image can exceed pipe capacity. Drain notifications
         # while writing and keep the same deadline for both directions.
         data = memoryview((json.dumps(dict(jsonrpc='2.0', **msg), ensure_ascii=False) + '\n').encode())
+        if os.name=='nt':
+            import threading
+            done=threading.Event()
+            failed=[]
+            def write_all(buf):
+                try:
+                    while buf:
+                        n=self.writer.write(buf[:65536])
+                        if not n:raise EOFError
+                        buf=buf[n:]
+                except (EOFError,OSError,ValueError):failed.append(True)
+                finally:done.set()
+            threading.Thread(target=write_all,args=(data,),daemon=True).start()
+            if not done.wait(max(0,self.deadline-time.monotonic())):raise TimeoutError
+            if failed:raise EOFError
+            return
         self.poll.register(self.writer, selectors.EVENT_WRITE)
         try:
             while data:
@@ -126,8 +163,12 @@ def ask_images(model, prompt, images, env, wd):
         if model not in _MODELS or not isinstance(prompt, str) or not prompt.strip() or not images:
             raise _Failure('请检查会议模型、议题和图片')
         parts = [dict(type='text', text=prompt)] + [_image(data) for data in images]
+        cmd=['agy','acp','--include-default-customizations=false','--disable-telemetry','--sandbox']
+        if os.name=='nt':
+            import winhost
+            cmd=winhost.command(cmd)
         proc = subprocess.Popen(
-            ['agy', 'acp', '--include-default-customizations=false', '--disable-telemetry', '--sandbox'],
+            cmd,
             env=env, cwd=wd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL, bufsize=0)
         with selectors.DefaultSelector() as poll:
@@ -158,6 +199,7 @@ def ask_images(model, prompt, images, env, wd):
     except Exception:
         raise ValueError('会议看图连接失败，请检查 Antigravity') from None
     finally:
+        if 'acp' in locals() and hasattr(acp,'stop'):acp.stop.set()
         if proc is not None:
             proc.stdin.close()
             proc.stdout.close()

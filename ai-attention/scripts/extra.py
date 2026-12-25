@@ -72,6 +72,9 @@ def zcode():
 
 def doubao():
     folder=HOME/'Library/Application Support/DoubaoWork/coding/snapshot'
+    if os.name=='nt':
+        import winhost
+        folder=winhost.support()/'DoubaoWork/coding/snapshot'
     if not folder.is_dir():raise FileNotFoundError
     byid={}
     for f in sorted(folder.glob('*/*/*/*.json'),key=lambda p:p.stat().st_mtime,reverse=True)[:120]:
@@ -113,6 +116,9 @@ def append(items,sources,now,row,disabled=()):
             continue
         paths={'Antigravity':'.gemini/antigravity/conversation_summaries.db','WorkBuddy':'.workbuddy/workbuddy.db','ZCode':'.zcode/cli/db/db.sqlite','豆包工作':'Library/Application Support/DoubaoWork/coding/snapshot'}
         try:
+            if os.name=='nt' and name=='豆包工作':
+                import winhost
+                paths[name]=winhost.support()/'DoubaoWork/coding/snapshot'
             if name in paths and not (HOME/paths[name]).exists():
                 sources[name]='未发现'
                 continue

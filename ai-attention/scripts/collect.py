@@ -96,6 +96,9 @@ def grok_request(entry, now, written, version):
 
 def grok(now,sources=None,roster_ids=None):
     root=HOME/'Library/Application Support/Grok Bot/sand-client-persistence'
+    if os.name=='nt':
+        import winhost
+        root=winhost.support()/'Grok Bot/sand-client-persistence'
     # Inspect only the roster, never parse message history blobs.
     for f in sorted(root.rglob('*.blob'),key=lambda f:f.stat().st_mtime,reverse=True):
         with f.open('rb') as h:
@@ -150,7 +153,7 @@ def merge(items,app,labels,*,sidebar_only=False,roster_ids=None):
 
 def preferences():
     try:
-        d=json.loads((HOME/'.ai-attention/disabled.json').read_text())
+        d=json.loads((HOME/'.ai-attention/disabled.json').read_text(encoding='utf8'))
         if isinstance(d,list):return {k for k in d if isinstance(k,str)},set()
         if isinstance(d,dict):
             return ({k for k,v in d.items() if v=='off'},{k for k,v in d.items() if v=='pin'})
@@ -182,6 +185,7 @@ def snapshot():
         except FileNotFoundError:sources['Grok Bot']='未发现名单'
         except (OSError,ValueError,TypeError,KeyError):sources['Grok Bot']='名单不可读'
     try:
+        if os.name=='nt':raise OSError
         res=subprocess.run(['/usr/bin/swift',str(Path(__file__).with_name('sidebar.swift')),*sorted(disabled & {'Gemini','Grok Bot'})],capture_output=True,timeout=9,check=True)
         sidebar=json.loads(res.stdout)
     except (subprocess.SubprocessError,OSError,ValueError): sidebar={}
@@ -189,7 +193,7 @@ def snapshot():
         if app in disabled:
             sources[app]="已关闭"
             continue
-        info=sidebar.get(app,{'status':'侧栏不可读'})
+        info=sidebar.get(app,{'status':'Windows 暂无侧栏读取' if os.name=='nt' else '侧栏不可读'})
         if app=='Gemini' and 'limits' in info:
             import local_quota
             local_quota.remember_gemini(info['limits'])

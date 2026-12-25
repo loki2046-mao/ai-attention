@@ -68,7 +68,7 @@ dialog[open]::before{content:"离线示例 · 仅在当前页面试用";display:
 <details><summary>怎么用自己的任务？</summary>
 <p>这是可点的示例。要接入自己的任务，在能执行本机命令的助手里按需说下面一句。</p>
 <p class="cue">用 ai-attention 打开我电脑上的真实工作台，先告诉我能读到哪些状态，不要发起任务或会议。</p>
-<p class="cue">用我的余量副本在这台 Mac 上构建菜单栏，检查签名和内置工作台，先别开启登录启动。</p>
+<p class="cue">请识别本机系统，Mac 用菜单栏，Windows 用系统托盘。先检查条件，不要开启登录启动。</p>
 <p>工作台需要本机运行服务。真实会议还需要可用的模型、订阅和额度，请先核实费用。示例页没有安装或启用这些功能。</p>
 </details></div>
 <section id="studioDraft" aria-label="试搭个人工作台" hidden>

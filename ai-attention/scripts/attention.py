@@ -6,7 +6,7 @@ labels={'decision':'等你决定','stop':'中断','new':'新回复','done':'本�
 def digest(x):
     return hashlib.sha256(x.encode()).hexdigest()[:24]
 def read():
-    try:return json.loads(path.read_text())
+    try:return json.loads(path.read_text(encoding='utf8'))
     except FileNotFoundError:return {}
 def save(s):
     path.parent.mkdir(mode=0o700,exist_ok=True)

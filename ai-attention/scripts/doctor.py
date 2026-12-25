@@ -67,6 +67,16 @@ def toolchain(developer):
 
 
 def report():
+    if platform.system()=='Windows':
+        import sys,importlib.util
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        import winhost
+        def available(tool):
+            try:return bool(winhost.command([tool]))
+            except OSError:return False
+        return dict(platform='Windows',python310_sqlite=sys.version_info>=(3,10) and bool(importlib.util.find_spec('sqlite3')),
+                    windows_tray=bool(winhost.compiler()),menu_prerequisites=False,
+                    codex=available('codex'),agy=available('agy'),account_checked=False)
     darwin = platform.system() == 'Darwin'
     os_version = platform.mac_ver()[0].split('.')[0] if darwin else ''
     mac14 = os_version.isdecimal() and int(os_version) >= 14
@@ -87,6 +97,10 @@ def describe(r):
     def item(key, text):
         return ('已找到' if r[key] else '未检出') + '　' + text
 
+    if r.get('platform')=='Windows':
+        return '\n'.join(['余量 · Windows 环境检查',item('python310_sqlite','Python 3.10+ 和 SQLite'),
+            item('windows_tray','系统 .NET Framework 编译器（仅托盘需要）'),item('codex','Codex'),item('agy','反重力 agy'),
+            '未读取账号，未调用模型。可以先用网页工作台。'])
     return '\n'.join([
         '余量 · 只读环境检查',
         item('python310_sqlite', 'Python 3.10+ 与 sqlite3（工作台需要，按访达路径查找）'),

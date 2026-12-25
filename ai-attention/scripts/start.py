@@ -40,7 +40,7 @@ def previous_console(path):
     entry=path/'scripts/start.py'
     return (entry.is_file() and not entry.is_symlink() and entry.resolve()==entry and
             entry.stat().st_size < 65536 and
-            hashlib.sha256(entry.read_bytes()).hexdigest()=='35e6e99be133df9a2d109a4fc9afd1cc4f094722827038408d166f441312d2f1')
+            hashlib.sha256(entry.read_bytes().replace(b'\r\n',b'\n')).hexdigest() in {'35e6e99be133df9a2d109a4fc9afd1cc4f094722827038408d166f441312d2f1','fbb706f1ccddd686b0919bc8ff066ce0ffe94036c785b66595b4e6b7b762478e'})
 
 
 def resolve_project(raw):
@@ -69,7 +69,7 @@ def resolve_project(raw):
         marker = {'source':old.name, 'schema':1}
         w.require(not dest.is_symlink(), '升级目录是链接，未写入。')
         if dest.exists():
-            w.require(json.loads(w.file(dest,MARK).read_text()) == marker, '升级目录已占用，未覆盖。')
+            w.require(json.loads(w.file(dest,MARK).read_text(encoding='utf8')) == marker, '升级目录已占用，未覆盖。')
             if previous_console(dest):return resolve_project(dest)
             print('沿用上次升级后的个人项目，未重新导入旧版。')
         else:
@@ -96,15 +96,18 @@ def check_project(project, cfg):
         with tempfile.TemporaryDirectory(prefix='yuliang-check-') as d:
             baseline = Path(d).resolve()/'reference'
             make(baseline,cfg)
-            different = [rel for rel in w.FILES if w.file(project,rel).read_bytes() !=
-                         (baseline/rel).read_bytes() and rel not in ('scripts/preview.py','agents/openai.yaml','SKILL.md','references/build-your-tray.md')]
+            def contents(path):
+                content=path.read_bytes()
+                return content.replace(b'\r\n',b'\n') if path.suffix in ('.py','.md','.html','.swift') else content
+            different = [rel for rel in w.FILES if contents(w.file(project,rel)) !=
+                         contents(baseline/rel) and rel not in ('scripts/preview.py','agents/openai.yaml','SKILL.md','references/build-your-tray.md')]
             w.require(not different,'发现自己修改的源码，请先核对后再操作。保留现有文件。差异为 '+', '.join(different))
         for folder in ('scripts','macos','macos/Sources','assets'):
             for item in (project/folder).iterdir():
                 if folder=='macos' and item.name=='build':continue
                 w.require(not item.is_symlink(), '项目包含链接，请先检查 '+item.name)
                 if item.is_file() and item.suffix in ('.py','.so','.pyc','.dylib','.pyd'):
-                    w.require(str(item.relative_to(project)) in w.FILES,'有额外的可执行模块，请先核对 '+item.name)
+                    w.require(item.relative_to(project).as_posix() in w.FILES,'有额外的可执行模块，请先核对 '+item.name)
         w.require(not (project/'scripts/__pycache__').exists() or
                   not any((project/'scripts/__pycache__').glob('*.pyc')),
                   '工作副本有编译缓存，请检查来源。可在已核实的个人副本直接运行 start.py。')
@@ -122,7 +125,10 @@ def sample(project, no_open):
     print('完整工作台（示例数据）',path,flush=True)
     if not no_open:
         try:
-            if sys.platform == 'darwin' and sp.run(['/usr/bin/open', str(path)],capture_output=True).returncode == 0:
+            if sys.platform=='win32':
+                os.startfile(str(path))
+                print('已请求打开离线示例。')
+            elif sys.platform == 'darwin' and sp.run(['/usr/bin/open', str(path)],capture_output=True).returncode == 0:
                 print('已请求浏览器打开。请确认看到工位、待决定和换形象。')
             else:
                 print('请双击上面的 HTML 文件。')
@@ -156,16 +162,48 @@ def main():
     cli.add_argument('--no-build',action='store_true',help='跳过菜单栏编译')
     cli.add_argument('--live',action='store_true',help='仅本人同意后使用，启动真实的本机工作台并核对来源')
     cli.add_argument('--project-file',type=Path,help='将核实后的项目路径写入新文件，供本机交互入口使用')
+    cli.add_argument('--guide',action='store_true',help='由本人在本机选择每一步')
+    cli.add_argument('--tray',action='store_true',help='Windows 本机版同时启动托盘')
+    cli.add_argument('--build-tray',action='store_true',help='仅构建 Windows 托盘')
     a=cli.parse_args()
+    win=sys.platform=='win32'
+    print('当前系统：'+('Windows' if win else 'macOS' if sys.platform=='darwin' else '其他系统，仅离线示例'))
+    if not win and (a.tray or a.build_tray):cli.error('Windows 托盘仅适用于 Windows')
+    if a.project_file and win:cli.error('--project-file 仅供 Mac 启动器')
+    if a.tray and not a.live:cli.error('请先征得同意，使用 --live --tray')
+    if a.guide and (a.tray or a.live or a.build_tray or not sys.stdin.isatty()):cli.error('请在本机终端单独使用 --guide')
     project=resolve_project(a.project)
     cfg,_=settings(project)
     print('个人项目',project)
     print('名称',cfg['name'],'· 专注',cfg['minutes'],'分钟 · 首页额度',('隐藏' if cfg['hide_quota'] else '显示'))
     check_project(project,cfg)
+    if a.guide:
+        sample(project,a.no_open)
+        print('第 1 步 · 点「只看一个 AI」查看待决定。可点「改成我的」预览外观。')
+        if input('第 2 步 · 要把个人设置存到此副本吗？输入 1 修改，回车跳过：').strip()=='1':
+            new=cfg.copy()
+            for key,label in [('name','昵称'),('accent','主色 #RRGGBB'),('minutes','专注分钟 1–180')]:
+                v=input(label+'（回车保留）: ').strip()
+                if v:
+                    if key=='minutes' and (not v.isdecimal() or len(v)>3):raise SystemExit('时长格式不符，未写入。')
+                    new[key]=int(v) if key=='minutes' else v
+            v=input('首页额度：1 隐藏，2 显示，回车保留：').strip()
+            if v in ('1','2'):new['hide_quota']=v=='1'
+            cfg0,history=settings(project)
+            if new!=cfg0:w.save(project,cfg0,w.valid(new),history+[cfg0])
+            cfg,_=settings(project)
+            check_project(project,cfg)
+            sample(project,a.no_open)
+            print('已核对保存结果',cfg)
+        if sys.platform not in ('darwin','win32'):return
+        mode=input('第 3 步 · 是否允许读取本机支持的 AI 状态、标题和额度？回车仅示例，1 接入网页'+('，2 接入网页并构建启动托盘' if win else '')+'：').strip()
+        if mode not in (('1','2') if win else ('1',)):return
+        a.live=True
+        a.tray=mode=='2'
     if a.live:
-        if sys.version_info < (3,10) or sys.platform!='darwin':
-            raise SystemExit('本机版需要 macOS 和 Python 3.10+。仍可打开包内完整示例。')
-        code=[sys.executable,'-E','-s','-B']
+        if sys.version_info < (3,10) or sys.platform not in ('darwin','win32'):
+            raise SystemExit('本机版需要 macOS 或原生 Windows 和 Python 3.10+。仍可打开包内完整示例。')
+        code=[sys.executable,'-E','-s','-B','-X','utf8']
         print('正在核对正在运行的面板和本版页面。',flush=True)
         opened=sp.run(code+['scripts/launch.py','--verify-page']+(['--no-open'] if a.no_open else []),
                       cwd=project,stdout=sp.DEVNULL if a.no_open else None)
@@ -177,6 +215,15 @@ def main():
             sample(project,True)
     else:
         sample(project,a.no_open)
+    if win:
+        if a.live and opened.returncode:raise SystemExit(3)
+        if a.tray or a.build_tray:
+            import winhost
+            winhost.tray(project,cfg,a.tray)
+        elif not a.live:
+            print('下一步：本人同意后用 py -3 -I -B -X utf8 scripts/start.py --live，想同时开启托盘加 --tray。')
+        print('未修改登录启动设置，未派发任务。')
+        return
     ok=a.no_build or build(project)
     if a.no_build:
         print('按要求跳过菜单栏编译。')

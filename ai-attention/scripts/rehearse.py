@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 def run():
     # Set the temporary HOME before importing the controller, which reloads its last meeting.
-    with tempfile.TemporaryDirectory(prefix='yuliang-play-') as folder, patch.dict(os.environ,HOME=folder):
+    with tempfile.TemporaryDirectory(prefix='yuliang-play-') as folder, patch.dict(os.environ,HOME=folder,USERPROFILE=folder):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         import meeting, attention
         if meeting.store.parent.parent != Path(folder) or attention.path.parent.parent != Path(folder):

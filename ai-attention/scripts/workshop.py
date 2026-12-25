@@ -7,7 +7,7 @@ STATE='.yuliang-workshop.json'
 DEFAULT={'name':'余量','accent':'#087C6A','minutes':45,'hide_quota':False}
 FILES=['SKILL.md','agents/openai.yaml','assets/index.html','assets/office.png','余量.command','会议室.command','开始使用.command','scripts/sidebar.swift','references/build-your-tray.md','references/clients.md']
 FILES+=['scripts/'+x+'.py' for x in 'attention collect discover extra launch meeting meeting_vision panel seats usage quotas zquota local_quota tray demo doctor workshop rehearse preview studio start hosts'.split()]
-FILES+=['scripts/studio.js']
+FILES+=['scripts/studio.js','start-windows.cmd','scripts/Tray.cs','scripts/winhost.py','scripts/selfcheck.py','references/windows.md']
 FILES+=['macos/'+x for x in 'Info.plist README.md build.sh install.sh launch-panel.zsh test.py'.split()]
 FILES+=['macos/Sources/'+x+'.swift' for x in 'main Brand Menu Canopy Desk Quota Login'.split()]
 
@@ -26,7 +26,7 @@ def file(root,rel):
     require(path.resolve()==path and not path.is_symlink() and path.is_file(),'文件缺失或有链接，请保留原件并检查 '+rel)
     return path
 def atomic(p,text):
-    with tempfile.NamedTemporaryFile('w',dir=p.parent,encoding='utf8',delete=False) as f:
+    with tempfile.NamedTemporaryFile('w',dir=p.parent,encoding='utf8',newline='\n',delete=False) as f:
         f.write(text)
     os.replace(f.name,p)
 def render_console(html,config):
@@ -64,7 +64,7 @@ def save(root,old,current,history):
     if updated!=original:edits[page]=(original,updated)
     target=root/STATE
     require(not target.is_symlink(),'不写入链接。')
-    edits[target]=(target.read_text() if target.exists() else None,json.dumps({'schema':1,'current':current,'history':history[-24:]},ensure_ascii=False,indent=2)+'\n')
+    edits[target]=(target.read_text(encoding='utf8') if target.exists() else None,json.dumps({'schema':1,'current':current,'history':history[-24:]},ensure_ascii=False,indent=2)+'\n')
     done=[]
     try:
         for p,(_,text) in edits.items():
@@ -109,9 +109,13 @@ assert s['focus']-s['since']==60*int(sys.argv[2])
 attention.action({'cmd':'return'})
 assert not attention.read()['focus']
 """
-        subprocess.run([sys.executable,'-I','-B','-c',code,tmp,str(cfg['minutes'])],cwd=ROOT,env={'HOME':tmp,'PATH':os.defpath},check=True)
+        subprocess.run([sys.executable,'-I','-B','-c',code,tmp,str(cfg['minutes'])],cwd=ROOT,env={**{k:v for k,v in os.environ.items() if k in ('SYSTEMROOT','WINDIR','TEMP','TMP')},'HOME':tmp,'USERPROFILE':tmp,'PATH':os.defpath},check=True)
     print('实测专注时长',cfg['minutes'],'分钟，计时、网页和菜单栏文案一致。未打开真实工作台。')
 def build(cfg):
+    if sys.platform=='win32':
+        import winhost
+        test(cfg)
+        return winhost.tray(ROOT,cfg,False)
     test(cfg)
     env={k:v for k,v in os.environ.items() if not k.startswith('YULIANG_')}
     env.update(YULIANG_NAME=cfg['name'],YULIANG_ACCENT=cfg['accent'],YULIANG_HIDE_QUOTA=str(int(cfg['hide_quota'])))
@@ -150,7 +154,7 @@ def cli():
             if cfg!=nxt:history.append(cfg)
         if cfg!=nxt:
             save(ROOT,cfg,nxt,history)
-            print('已更新个人工作台。已运行的服务需重新启动，菜单栏应用需要重新构建。')
+            print('已更新个人工作台。已运行的服务需重新启动，菜单栏或托盘请先退出再重新构建。')
         cfg=nxt
     timer(ROOT,cfg['minutes'],cfg['minutes'])
     print('昵称',cfg['name'],'· 颜色',cfg['accent'],'· 专注',cfg['minutes'],'分钟 · 首页额度',('隐藏' if cfg['hide_quota'] else '显示'))

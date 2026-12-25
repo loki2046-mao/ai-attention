@@ -1,3 +1,7 @@
+if __name__=='__main__':
+    import sys
+    from pathlib import Path
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
 import seats
 import attention
 import meeting
@@ -7,14 +11,20 @@ from urllib.parse import urlsplit
 from threading import Lock
 from pathlib import Path
 from collect import snapshot,preferences,HOME
-import json,secrets,subprocess,sys,time,base64,os,fcntl,re
+import json,secrets,subprocess,sys,time,base64,os,re
+if os.name=='nt':import winhost
+else:import fcntl
+
+def open_panel(url):
+    if os.name=='nt':os.startfile(url)
+    else:subprocess.run(['/usr/bin/open',url])
 
 def looks_file():
     return HOME/'.ai-attention/looks.json'
 
 def read_looks():
     try:
-        d=json.loads(looks_file().read_text())
+        d=json.loads(looks_file().read_text(encoding='utf8'))
     except FileNotFoundError:return {}
     if not isinstance(d,dict):raise ValueError
     return d
@@ -36,7 +46,7 @@ def change_look(app,value):
     path.parent.mkdir(exist_ok=True,mode=0o700)
     tmp=path.with_name(secrets.token_hex(12)+'.tmp')
     try:
-        with os.fdopen(os.open(tmp,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600),'w') as f:json.dump(d,f,ensure_ascii=False)
+        with os.fdopen(os.open(tmp,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600),'w',encoding='utf8') as f:json.dump(d,f,ensure_ascii=False)
         tmp.replace(path)
     finally:tmp.unlink(missing_ok=True)
 
@@ -44,6 +54,7 @@ def change_look(app,value):
 from collect import TARGETS
 APPS={'Grok Bot':'Grok Bot','Codex':'ChatGPT','Gemini':'Gemini','Antigravity':'Antigravity','Cola':'Cola','WorkBuddy':'WorkBuddy','ZCode':'ZCode','豆包工作':'DoubaoWork','Cursor':'Cursor','CodeBuddy':'CodeBuddy'}
 def jump(app,key):
+    if os.name=='nt':return '请在 Windows 客户端内查看原对话'
     if app not in APPS or app in preferences()[0]:raise ValueError
     target=TARGETS.get((app,key))
     if target and app in ('Grok Bot','Codex'):
@@ -123,9 +134,9 @@ class PanelServer(ThreadingHTTPServer):
                 off={app for app,mode in snap.get('modes',{}).items() if mode=='off'}
                 off.update(k for k,v in snap['sources'].items() if v=='已关闭')
                 snap['quotas']=quota_summary(off,snap['usage'],refresh=True)
-                snap['launch'] = [a for a in snap['visible'] if a in APPS]
+                snap['launch'] = [] if os.name=='nt' else [a for a in snap['visible'] if a in APPS]
                 for r in snap['items']:
-                    if (r['app'], r['id']) in TARGETS:
+                    if os.name!='nt' and (r['app'], r['id']) in TARGETS:
                         r['route'] = {'Grok Bot':'打开 Bot','Gemini':'定位侧栏','Codex':'打开对话'}[r['app']]
                 self.data = json.dumps(snap, ensure_ascii=False).encode()
                 self.cached = time.monotonic()
@@ -174,6 +185,7 @@ class PanelServer(ThreadingHTTPServer):
 
 _limits_open = Lock()
 def show_gemini_limits():
+    if os.name=='nt':return 503,b''
     if not _limits_open.acquire(blocking=False):return 409,b''
     try:
         import local_quota
@@ -302,7 +314,7 @@ def main(registry=None):
             registry.write(url.encode())
             registry.flush()
         print(url,flush=True)
-        if '--no-open' not in sys.argv:subprocess.run(['/usr/bin/open',url])
+        if '--no-open' not in sys.argv:open_panel(url)
         while not server.idle():server.handle_request()
 
 
@@ -378,14 +390,19 @@ def launch():
     if status and not (directory/'panel.lock').exists():return show_status()
     directory.mkdir(mode=0o700,exist_ok=True)
     flags=os.O_RDONLY if status else os.O_CREAT|os.O_RDWR
-    fd=os.open(directory/'panel.lock',flags|os.O_NOFOLLOW,0o600)
+    if os.name=='nt':
+        winhost.path_guard(directory)
+        winhost.path_guard(directory/'panel.lock')
+    fd=os.open(directory/'panel.lock',flags|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_BINARY',0),0o600)
     with os.fdopen(fd,'rb' if status else 'r+b',buffering=0) as registry:
         stat=os.fstat(fd)
-        if stat.st_uid!=os.getuid() or stat.st_mode&0o077 or stat.st_nlink!=1:
+        if (os.name!='nt' and (stat.st_uid!=os.getuid() or stat.st_mode&0o077)) or stat.st_nlink!=1:
             raise PermissionError('余量的本机入口文件权限异常')
         deadline = time.monotonic()+3
         while time.monotonic() < deadline:
-            try:fcntl.flock(fd,(fcntl.LOCK_SH if status else fcntl.LOCK_EX)|fcntl.LOCK_NB)
+            try:
+                if os.name=='nt':winhost.lock(registry,status)
+                else:fcntl.flock(fd,(fcntl.LOCK_SH if status else fcntl.LOCK_EX)|fcntl.LOCK_NB)
             except BlockingIOError:
                 registry.seek(0)
                 raw=registry.read(128)
@@ -398,12 +415,12 @@ def launch():
                     time.sleep(.1)
                     continue
                 print(url,flush=True)
-                if '--no-open' not in sys.argv:subprocess.run(['/usr/bin/open',url])
+                if '--no-open' not in sys.argv:open_panel(url)
                 if '--tray' in sys.argv:raise SystemExit(20)
                 return
             else:
                 if status:
-                    fcntl.flock(fd,fcntl.LOCK_UN)
+                    if os.name!='nt':fcntl.flock(fd,fcntl.LOCK_UN)
                     return show_status()
                 try:return main(registry)
                 finally:registry.truncate(0)

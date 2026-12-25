@@ -13,6 +13,9 @@ from pathlib import Path
 
 GEMINI = Path.home() / '.ai-attention/gemini-limits.json'
 SUPPORT = Path.home() / 'Library/Application Support'
+if os.name=='nt':
+    import winhost
+    SUPPORT=winhost.support()
 FRESH = 15 * 60
 MAX_BYTES = 65536
 # The upstream cache always creates a membership slot, even when unused.
@@ -243,7 +246,7 @@ def remember_gemini(limits):
         with tempfile.NamedTemporaryFile(dir=GEMINI.parent, delete=False) as f:
             temp = Path(f.name)
             try:
-                os.fchmod(f.fileno(), 0o600)
+                if os.name!='nt':os.fchmod(f.fileno(), 0o600)
                 f.write(json.dumps(data, ensure_ascii=False).encode())
                 f.flush()
                 os.replace(temp, GEMINI)

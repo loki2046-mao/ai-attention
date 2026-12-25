@@ -230,6 +230,9 @@ class Seat:
         argv=['codex','app-server','--stdio','-c','mcp_servers={}','-c','features.shell_tool=false'] if self.codex else ['agy','acp','--include-default-customizations=false','--disable-telemetry','--sandbox']
         try:
             with tempfile.TemporaryDirectory(prefix='yl-text-') as wd:
+                if os.name=='nt':
+                    import winhost
+                    argv,env=winhost.command(argv),winhost.client_env()
                 self.p=subprocess.Popen(argv,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,cwd=wd,env=env)
                 try:
                     threading.Thread(target=self.read_loop,daemon=True).start()

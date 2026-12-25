@@ -23,6 +23,9 @@ def folder(app):
         return Path(os.environ['CLAUDE_CONFIG_DIR']).expanduser()/'projects'
     if app=='OpenClaw' and os.getenv('OPENCLAW_STATE_DIR'):
         return Path(os.environ['OPENCLAW_STATE_DIR']).expanduser()/'agents'
+    if os.name=='nt' and LOGS[app][0].startswith('Library/Application Support/'):
+        import winhost
+        return winhost.support()/LOGS[app][0].split('/',2)[2]
     return HOME/LOGS[app][0]
 
 def seconds(t,fallback):

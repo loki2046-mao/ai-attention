@@ -4,11 +4,12 @@ from http.client import HTTPConnection, HTTPException
 from urllib.parse import urlsplit
 from pathlib import Path
 import re
-import select
+import os, select
 import subprocess
 import sys
 
 SKILL = Path(__file__).resolve().parents[1]
+if __name__=='__main__':sys.path.insert(0,str(SKILL/'scripts'))
 SECTIONS = ('attention','tasks','room','usage','manage','looks','looks-cow')
 
 
@@ -18,11 +19,15 @@ def start_service():
     from panel import ready
     proc = subprocess.Popen([sys.executable, '-B', 'scripts/panel.py', '--shared', '--no-open'],
         cwd=SKILL, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL, start_new_session=True)
-    with proc.stdout:
-        if not select.select([proc.stdout], [], [], 8)[0]:
-            raise SystemExit('余量启动超时，请检查本机 Python 环境。未另开服务。')
-        address = proc.stdout.readline(128).decode().strip()
+        stderr=subprocess.DEVNULL, **({'creationflags':subprocess.CREATE_NO_WINDOW} if os.name=='nt' else {'start_new_session':True}))
+    if os.name=='nt':
+        import winhost
+        address=winhost.readline(proc)
+    else:
+        with proc.stdout:
+            if not select.select([proc.stdout], [], [], 8)[0]:
+                raise SystemExit('余量启动超时，请检查本机 Python 环境。未另开服务。')
+            address = proc.stdout.readline(128).decode().strip()
     if not re.fullmatch(r'http://127\.0\.0\.1:[1-9]\d{0,4}/[a-zA-Z0-9_-]{32}',address) or not ready(address):
         raise SystemExit('本机面板暂不可用。请检查 Python 和共享服务，未重发任何任务。')
     return address
@@ -55,6 +60,7 @@ def main():
     if args.section:address+='#'+args.section
     if args.no_open:
         print(address)
+    elif os.name=='nt':os.startfile(address)
     elif subprocess.run(['/usr/bin/open',address],capture_output=True).returncode:
         raise SystemExit('浏览器未能打开，请在本机使用 --no-open 查看入口。')
 

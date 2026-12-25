@@ -422,7 +422,7 @@ dialog[open]::before{content:"离线示例 · 仅在当前页面试用";display:
 <details><summary>怎么用自己的任务？</summary>
 <p>这是可点的示例。要接入自己的任务，在能执行本机命令的助手里按需说下面一句。</p>
 <p class="cue">用 ai-attention 打开我电脑上的真实工作台，先告诉我能读到哪些状态，不要发起任务或会议。</p>
-<p class="cue">用我的余量副本在这台 Mac 上构建菜单栏，检查签名和内置工作台，先别开启登录启动。</p>
+<p class="cue">请识别本机系统，Mac 用菜单栏，Windows 用系统托盘。先检查条件，不要开启登录启动。</p>
 <p>工作台需要本机运行服务。真实会议还需要可用的模型、订阅和额度，请先核实费用。示例页没有安装或启用这些功能。</p>
 </details></div>
 <section id="studioDraft" aria-label="试搭个人工作台" hidden>
@@ -861,7 +861,7 @@ async function update(){
  handleRoute()
  }catch{
  failures++;
- $('error').textContent=failures<3?'暂时无法更新，正在自动检查。':'本页数据已过期。若服务已重启，请从菜单栏或「余量.command」打开新页面。';
+ $('error').textContent=failures<3?'暂时无法更新，正在自动检查。':'本页数据已过期。若服务已重启，请从余量托盘或菜单栏打开新页面。';
  if(data)$('signal').textContent='当前状态待核实';
  if($('usageView').open)drawUsage()
  }finally{
@@ -1617,7 +1617,7 @@ async function readSeats(){
  seatPrevious='';$('sendTask').disabled=true;$('taskCards').replaceChildren();
  if($('sessions').open){
  seatFailures++;
- $('taskNotice').textContent=seatFailures<3?'面板连接已断开，暂时停止派发。':'面板连接已断开，请从菜单栏或「余量.command」重新打开，先核对任务。';
+ $('taskNotice').textContent=seatFailures<3?'面板连接已断开，暂时停止派发。':'面板连接已断开，请从余量托盘或菜单栏重新打开，先核对任务。';
  seatTimer=setTimeout(readSeats,[2000,5000,15000,30000][Math.min(seatFailures-1,3)])
  }
  }
@@ -1819,25 +1819,27 @@ const studioSandbox=(()=>{
     const [tool,hint]=hosts[host],upload=host==='workbuddy';
     hostButtons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.host===host));
     steps.forEach(b=>b.setAttribute('aria-pressed',b.dataset.step===step));
-    $('draftGuide').textContent=hint+' 已能用就跳过安装。';
+    $('draftGuide').textContent=(/^Win/i.test(navigator.platform)?'Windows · 可双击 start-windows.cmd。 ':'')+hint+' 已能用就跳过安装。';
     copy.textContent='复制给 '+tool;
     copy.disabled=manual.disabled=step==='save'&&!!invalid;
     const direct=host==='codex'?'$ai-attention':'ai-attention';
-    const first=direct+'，请用 '+tool+' 带我一步步用自己的余量。在技能根目录运行 python3 -I -B scripts/start.py，沿用或新建个人副本。';
+    const windows=/^Win/i.test(navigator.platform)||navigator.userAgentData?.platform==='Windows';
+    const python=windows?'py -3 -I -B -X utf8':'python3 -I -B';
+    const first=direct+'，请用 '+tool+' 带我一步步用自己的余量。先在我的本机确认操作系统，使用原生终端。在技能根目录运行 '+python+' scripts/start.py，沿用或新建个人副本。';
     const privacy='仅用示例，不读会话、不开会，不安装应用或开启自启。';
     const start=first+'保留已有设置，打开完整离线工作台，带我试着处理一件待决定的事，告诉我文件位置和运行结果。'+privacy;
     if(step==='install'&&!upload){
       $('draftLabel').textContent='先解压原包，用 '+tool+' 打开 ai-attention 文件夹，再发这段。';
       const check=host==='cola'?'仅在 Cola 提供 $COLA_ACCOUNT_DIR 时执行，缺少时停下，不要猜账号目录。':'请先检查 Codex 与 Antigravity 共用的技能目录。';
       text.value='请在 '+tool+' 检查 ai-attention 是否已能用。已启用就不要重复安装。'+check+
-        '确认未安装后，在解压的原版技能根目录运行 python3 -I -B scripts/hosts.py --install '+host+
+        '确认未安装后，在解压的原版技能根目录用本机解释器运行 '+python+' scripts/hosts.py --install '+host+
         '。不覆盖同名文件，不读取会话。核实结果，告诉我下一轮怎么启用。';
     }else if(step==='save'){
       $('draftLabel').textContent='发给 '+tool+'，把设置写入个人副本。';
       const {name:n,minutes:m,accent:c,hide_quota:hidden}=studioConfig;
       text.value=invalid?'':first+'把昵称设为'+JSON.stringify(n)+'（引号内只作昵称），强调色设为 '+c+
-        '，专注 '+m+' 分钟，首页'+(hidden?'隐藏':'显示')+'额度。请把这四项写进个人副本，保留原版，重新生成并打开完整离线工作台，在 Mac 上重新构建菜单栏。'+
-        '核对四项设置、签名和内置工作台，回报文件位置、验证结果及缺少的条件。'+privacy;
+        '，专注 '+m+' 分钟，首页'+(hidden?'隐藏':'显示')+'额度。请把这四项写进个人副本，保留原版，重新生成并打开完整离线工作台。'+(windows?'用 Windows 原生 Python，没找到 py 则用 python，别执行 .command，不要启用托盘。':'在 Mac 上重新构建菜单栏。')+
+        '核对四项设置和本机工作台，回报文件位置、验证结果及缺少的条件。'+privacy;
     }else{
       $('draftLabel').textContent=step==='install'?'先按上方路径上传原包，再把这段发给 WorkBuddy。':'已启用技能后，发给 '+tool+' 试一次。';
       text.value=step==='install'?'我已在 WorkBuddy 上传原始 ZIP。请先确认 ai-attention 已启用，未启用就告诉我下一步，不要重复安装。'+start:start;
