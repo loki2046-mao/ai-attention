@@ -19,24 +19,47 @@ const studioSandbox=(()=>{
   const job={id:'sample-task',app:'Codex',mode:'confirm',state:'waiting',at:at-12,
              rev:'edit-1',title:'片头怎么剪？横版和竖版共用这次决定。',
              question:'保留三秒倒计时，还是直接切正片？',choices:['保留倒计时','直接切正片']};
+  const delivery={id:'sample-delivery',app:'Codex',mode:'direct',state:'completed',at:at-240,
+    rev:'delivery-1',title:'采访逐字稿已整理好',answer:'已按说话人分段，三处听不清的片段单独标出了时间。'};
   function visible(){
     return order.filter(k=>state.solo?k==='Codex':state.modes[k]==='pin'||(state.modes[k]==='auto'&&demo.includes(k)));
   }
-  function jobs(){return visible().includes(job.app)?[job]:[]}
+  function jobs(){return visible().includes(job.app)?[job,delivery]:[]}
+  // Fixed scenarios mirror the server's handoff bands. No inference from
+  // user data and no synthetic service calls in an exported example.
+  function examplePlan(queue,items){
+    const rows=[],add=(x,kind,bucket,reason,low=0,high=0)=>rows.push({
+      app:x.app,id:x.id,rev:x.rev||x.id,title:x.title,managed:!!x.managed,meeting:!!x.meeting,
+      meetingId:'',kind,bucket,reason,low,high
+    });
+    for(const x of queue){
+      if(x.kind==='stop')add(x,'stop','check','状态未确认');
+      else if(x.meeting)add(x,'decision','now','核对会议汇总并拍板',3,6);
+      else add(x,'decision','now','限时 · 需要你回答 · 2 个选项',1,2)
+    }
+    for(const x of items)if(x.state==='new')add(x,'new','check','只有新动态，是否要回复未知');
+    for(const x of jobs()){
+      if(x.state==='completed'&&!state.read.has(x.rev))add({...x,managed:true},'done','later','已交付，明天看需保持工作台服务运行')
+    }
+    return {rows,decisions:queue.filter(x=>x.kind==='decision').length,low:rows.reduce((n,r)=>n+r.low,0),high:rows.reduce((n,r)=>n+r.high,0),
+      verify:rows.filter(x=>x.bucket==='check').length,later:rows.filter(x=>x.bucket==='later').length}
+  }
   function snapshot(){
     const members=visible(),modes=state.solo?Object.fromEntries(order.map(k=>[k,k==='Codex'?'auto':'off'])):state.modes;
     const items=starter.filter(row=>members.includes(row.app));
     const now=tick(),queue=[];
+    if(job.state==='waiting'&&now>=job.at+3600){job.state='uncertain';job.rev='edit-expired';job.question='示例问题已超时，请核对结果。'}
+    if(jobs().length&&job.state==='uncertain')queue.push({app:job.app,id:job.id,rev:job.rev,at:job.at,kind:'stop',managed:true,title:job.question});
     if(jobs().length&&job.state==='waiting')queue.push({app:job.app,id:job.id,rev:job.rev,at:job.at,
-        kind:'decision',needsKind:'input',managed:true,title:job.question});
-    if(state.meeting&&!state.chosen)queue.push({app:state.meeting.lead,meeting:true,rev:state.meeting.id,
+        kind:'decision',needsKind:'input',managed:true,expiresAt:job.at+3600,title:job.question});
+    if(state.meeting&&!state.chosen)queue.push({app:'会议室',id:state.meeting.id,meeting:true,rev:state.meeting.id,
         kind:'decision',title:state.meeting.decision,at:state.meeting.at});
     const changes=items.filter(i=>i.state==='new').map(i=>({...i,kind:'new',rev:i.id,at:i.ts}));
-    const attention={focus:state.focus,since:state.since,
+    const attention={focus:state.focus,since:state.since,handoff:examplePlan(queue,items),
       unresolved:queue.map(i=>({...i,until:state.later[i.rev]||0,seen:state.hidden.has(i.rev)})),
       queue:queue.filter(i=>!state.hidden.has(i.rev)).map(i=>({...i,until:state.later[i.rev]||0})),
       changes:changes.filter(i=>!state.read.has(i.rev))};
-    const sources=Object.fromEntries(order.map(k=>[k,modes[k]==='off'?'已关闭':demo.includes(k)?'示例记录':'未检测到 · 可试选常驻']));
+    const sources=Object.fromEntries(order.map(k=>[k,modes[k]==='off'?'已关闭':demo.includes(k)?'示例记录':'未加入示例 · 可试选常驻']));
     const groups=[['Codex','5 小时',62,3],['Codex','周额度',39,82],['Gemini','周额度',71,51],['Cola','月度通用积分',1280,287]];
     const quotas=[...new Set(groups.map(x=>x[0]))].filter(k=>members.includes(k)).map(app=>({
       app,source:'示例数字，未读取账号',items:groups.filter(x=>x[0]===app).map(([,label,value,hours])=>({
@@ -75,7 +98,7 @@ const studioSandbox=(()=>{
       case 'return':state.focus=0;break;
       case 'pause':state.paused=true;break;
       case 'resume':state.paused=false;break;
-      case 'ack':state.hidden.add(r);break;
+      case 'ack':state.hidden.add(r);delete state.later[r];break;
       case 'seen':for(const rev of body.revs)state.read.add(rev);break;
       case 'later':state.later[r]=tick()+1800;break;
       case 'undo':delete state.later[r];state.hidden.delete(r);break;

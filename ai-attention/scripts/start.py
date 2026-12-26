@@ -22,7 +22,7 @@ RULES = 'references/my-version.md'
 OFFLINE = '先点这里.html'
 MANIFEST = '.yuliang-release.json'
 # Increment for each release that changes files protected by check_project().
-GENERATION = 3
+GENERATION = 4
 SOURCES = ('Codex','Cola','Antigravity','WorkBuddy','Gemini','Grok Bot')
 # Old releases predate the manifest. Hashing identifies their layout, not trust.
 LEGACY = {

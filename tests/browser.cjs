@@ -28,7 +28,7 @@ try{
   await p.goto(pathToFileURL(sample).href)
   assert.deepEqual(errors,[])
   await p.click('#studioSolo')
-  await p.waitForFunction(()=>document.querySelector('#signal').textContent.includes('1 件事等你决定'))
+  await p.waitForFunction(()=>document.querySelector('#briefing').textContent.includes('1 件等我拍板'))
   await p.click('#studioMine')
   const python=platform==='Win32'?'py -3 -I -B -X utf8':'python3 -I -B'
   const mustWait=async()=>{

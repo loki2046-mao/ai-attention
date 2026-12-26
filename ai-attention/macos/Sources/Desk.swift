@@ -59,7 +59,24 @@ struct Reminder: Decodable, Identifiable {
     }
     func matches(_ w: Work) -> Bool { w.id == id && w.app == app && w.managed == managed }
 }
+struct HandoffRow: Decodable {
+    let app,id,rev,kind,bucket,title,reason: String
+    let low,high: Int
+    var estimate:String { "约 \(low)–\(high) 分钟" }
+}
+struct Handoff: Decodable {
+    let decisions,low,high,later,verify:Int
+    let rows:[HandoffRow]
+    var headline:String {
+        decisions>0 ? "\(decisions) 件等你拍板 · 约 \(low)–\(high) 分钟" : "暂无明确要你拍板的事"
+    }
+    var preview:String {
+        let names=rows.lazy.filter{$0.bucket=="later"}.prefix(2).map{$0.title}
+        return names.joined(separator:"、") + (later>2 ? " 等" : "")
+    }
+}
 struct Ledger: Decodable {
+    var handoff:Handoff?
     let queue,changes:[Reminder]
     var unresolved:[Reminder]?
     let focus:Double
@@ -85,8 +102,19 @@ struct Board: Decodable {
     var meetingStage:String?
     var only:String?
     var all:[Work] { managed + items }
+    // Do not carry a suggestion across midnight or through a confirmation timeout.
+    func handoff(at now:Double) -> Handoff? {
+        guard let h=attention.handoff, now>=at-2, now-at<45,
+              Calendar.current.isDate(Date(timeIntervalSince1970:at),inSameDayAs:Date(timeIntervalSince1970:now)),
+              !(attention.unresolved ?? attention.queue).contains(where:{($0.expiresAt ?? .infinity)<=now}) else {return nil}
+        return h
+    }
     func alarms(_ now: Double) -> [Reminder] {
-        attention.queue.filter { $0.kind == "decision" && $0.until <= now }.sorted { $0.at < $1.at }
+        let order=Dictionary((handoff(at:now)?.rows ?? []).enumerated().map{ ($0.element.rev,$0.offset) },uniquingKeysWith:min)
+        return attention.queue.filter { $0.kind == "decision" && $0.until <= now && ($0.expiresAt ?? .infinity)>now }.sorted {
+            let a=order[$0.rev] ?? Int.max, b=order[$1.rev] ?? Int.max
+            return a==b ? $0.at<$1.at : a<b
+        }
     }
     var limited:[String] {
         sources.filter { entry in

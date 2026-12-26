@@ -154,6 +154,23 @@ def append(items,sources,now,row,disabled=(),*,custom_sources=True):
             if pending and fresh and state=='busy':state='idle'
             item=dict(row(app,key,record.get('title'),state,ts),needs=pending and fresh)
             if pending and not fresh:item['candidate']=True
+            if state=='done':
+                item['deliveryReported']=True
+                if record.get('needsDecision') is True:item['timingUnknown']=True
+            if item['needs'] and 'needsKind' in record:
+                if record['needsKind'] in ('input','step','approval'):item['needsKind']=record['needsKind']
+                else:item['timingUnknown']=True
+            # Only typed scheduling hints are accepted. A stale heartbeat
+            # cannot grant permission to defer a live request or notification.
+            for flag in ('canWait','urgent','blocking'):
+                if flag not in record:continue
+                value=record[flag]
+                if type(value) is not bool:item['timingUnknown']=True
+                elif flag!='canWait' or not value or fresh or state=='done':item[flag]=value
+            if 'dueAt' in record:
+                due=record['dueAt']
+                if type(due) in (int,float) and 0<due<253402300800:item['dueAt']=int(due)
+                else:item['timingUnknown']=True
             request=record.get('requestId')
             if item['needs'] and isinstance(request,str) and request.strip():
                 # A heartbeat changes the timestamp, not the identity of the request.

@@ -17,8 +17,9 @@ class YuLiang : ApplicationContext {
     readonly NotifyIcon icon = new NotifyIcon();
     readonly ContextMenuStrip menu = new ContextMenuStrip();
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
-    readonly ToolStripMenuItem status, login, retry, hold;
-    bool loading, closed, paused, rebuild;
+    readonly ToolStripMenuItem status, details, handoff, login, retry, hold;
+    bool loading, closed, paused, rebuild, changingFocus, refreshAfterChange;
+    DateTime updated=DateTime.MinValue;
     int failures, generation;
     string Command { get {return "\"" + Application.ExecutablePath + "\"";} }
     ToolStripMenuItem Add(string label, EventHandler fn) {
@@ -86,13 +87,32 @@ class YuLiang : ApplicationContext {
             return output.Result.Trim();
         }
     }
+    static string Tooltip(string title,string text) {
+        // .NET Framework 4.x NotifyIcon.Text is limited to 63 UTF-16 units.
+        string body=text.Replace("\r","").Replace("\n"," · ");
+        string full=title+" · "+body;
+        if(full.Length<=63)return full;
+        if(body.Length<=63)return body;
+        return "收工清单已更新 · 右键查看";
+    }
     void Message(string text) {
-        status.Text=text;
-        string tip=Title+" · "+text;
-        icon.Text=tip.Length<=63 ? tip : text;
+        string[] lines=text.Replace("\r","").Split('\n');
+        bool report=lines.Length==2;
+        status.Text=lines[0];
+        status.Enabled=report;
+        details.Text=report ? lines[1]+"   ›" : "";
+        details.Visible=report;
+        handoff.Visible=!report && !paused;
+        icon.Text=Tooltip(Title,text);
+        updated=DateTime.MinValue;
+    }
+    void Expire() {
+        if(updated==DateTime.MinValue || paused || closed)return;
+        double age=(DateTime.UtcNow-updated).TotalSeconds;
+        if(age>=45 || age<0) {Message("读数待更新 · 正在核对"); Call("summary");}
     }
     void Pause(string reason) {
-        generation++; paused=true; timer.Stop();
+        generation++; paused=true; refreshAfterChange=false; timer.Stop();
         hold.Visible=false; retry.Visible=true;
         Message(reason);
     }
@@ -105,29 +125,42 @@ class YuLiang : ApplicationContext {
     }
     async void Call(string action) {
         bool refresh=action=="summary";
-        if(closed || (refresh && loading))return;
+        bool change=action=="focus" || action=="return";
+        if(closed || (refresh && (loading || changingFocus)) || (change && changingFocus))return;
         if(paused) {
             if(!refresh) MessageBox.Show(status.Text+(rebuild ? "。" : "。请先右键选择「重试连接」。"));
             return;
+        }
+        if(change) {
+            // An in-flight refresh may still contain the pre-focus totals.
+            generation++; changingFocus=true;
+            Message("正在切换专注状态…");
         }
         int started=generation;
         if(refresh) {loading=true; retry.Enabled=false;}
         try {
             string text=await Task.Run(()=>Run(action));
             if(closed || started!=generation)return;
-            if(refresh) {failures=0; Message(text);}
-            else if(action=="focus" || action=="return") Call("summary");
+            if(refresh) {failures=0; Message(text);updated=DateTime.UtcNow;}
+            else if(change) refreshAfterChange=true;
         } catch(Exception ex) {
             if(closed || started!=generation)return;
             var error=ex as BridgeError;
             int code=error==null ? 0 : error.Code;
             if(code==44) {rebuild=true; Pause("设置已变化 · 请退出并重新构建托盘");}
-            else if(code==43) Pause("读取范围不一致 · 请核对来源设置后重试");
+            else if(code==43) Pause("配置或读取范围已变 · 请检查后重试");
             else if(code==42) Pause("工作台未确认 · 请检查旧版或服务后重试");
             else if(!refresh) Pause("操作结果未确认 · 请重试连接并查看状态");
             else if(++failures>=3) Pause("连接暂停 · 请检查本机服务后重试");
             else Message("本机暂未连接 · 稍后自动核对");
-        } finally {if(refresh){loading=false; if(!closed)retry.Enabled=true;}}
+        } finally {
+            if(change)changingFocus=false;
+            if(refresh)loading=false;
+            if(!closed)retry.Enabled=!loading && !changingFocus;
+            if(refreshAfterChange && !closed && !paused && !loading && !changingFocus) {
+                refreshAfterChange=false; Call("summary");
+            }
+        }
     }
     [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr handle);
     static Icon Headphones() {
@@ -146,8 +179,13 @@ class YuLiang : ApplicationContext {
         }
     }
     YuLiang() {
-        status=Add("正在核对本机状态…",null); status.Enabled=false;
-        Entry("打开工作台","open"); Entry("收工","handoff"); Entry("等我决定","attention"); Entry("查看额度","usage");
+        EventHandler showHandoff=delegate {Call("handoff");};
+        status=Add("正在核对本机状态…",showHandoff); status.Enabled=false;
+        details=Add("",showHandoff); details.Visible=false;
+        status.ToolTipText=details.ToolTipText="打开收工清单，查看每一项和估时依据";
+        handoff=Add("查看收工清单",showHandoff);
+        menu.Items.Add(new ToolStripSeparator());
+        Entry("打开工作台","open"); Entry("等我决定","attention"); Entry("查看额度","usage");
         menu.Items.Add(new ToolStripSeparator());
         Entry("专注 "+/*MINUTES*/+" 分钟","focus"); Entry("结束专注","return");
         Entry("会议室","room"); Entry("换形象","looks"); Entry("接入管理","manage");
@@ -155,12 +193,12 @@ class YuLiang : ApplicationContext {
         hold=Add("暂停托盘刷新",delegate {Pause("已暂停刷新 · 现有任务继续");});
         retry=Add("重试连接",delegate {Retry();}); retry.Visible=false;
         login=Add("登录时打开",delegate { CheckLogin(true); });
-        menu.Opening+=delegate {CheckLogin(false);};
+        menu.Opening+=delegate {Expire(); CheckLogin(false);};
         Add("退出托盘",delegate {ExitThread();});
         icon.Icon=Headphones(); icon.ContextMenuStrip=menu;
         icon.Text=Title;icon.DoubleClick+=delegate {Call("open");};icon.Visible=true;
         timer.Interval=500;
-        timer.Tick+=delegate {timer.Interval=15000;Call("summary");};
+        timer.Tick+=delegate {timer.Interval=15000;Expire();Call("summary");};
         timer.Start();
     }
     protected override void ExitThreadCore() {
@@ -174,7 +212,9 @@ class YuLiang : ApplicationContext {
             State(old,current)==Login.Previous && State(old+" -x",current)==Login.Other &&
             State(old.Replace("项目","副本"),current)==Login.Other &&
             State(old.Replace("ab.exe","zz.exe"),current)==Login.Other &&
-            State(123,current)==Login.Other ? 0 : 1;
+            State(123,current)==Login.Other &&
+            Tooltip("余量","2 件等我拍板\r\n3 件可明天看")=="余量 · 2 件等我拍板 · 3 件可明天看" &&
+            Tooltip(new string('名',24),new string('数',64)).Length<=63 ? 0 : 1;
     }
     [STAThread] static int Main(string[] args) {
         if(args.Length==1 && args[0]=="--self-check")return SelfCheck();

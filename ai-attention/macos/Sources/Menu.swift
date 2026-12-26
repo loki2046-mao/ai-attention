@@ -81,8 +81,12 @@ final class Tray: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observable
         guard let b=item.button else{return}
         let n=board?.alarms(now).count ?? 0
         let allDecisions=board?.attention.unresolved?.filter{$0.kind=="decision"}.count ?? n
-        let status = !fresh ? (problem.isEmpty ? "读数待更新":problem) : focus ? "专注中" :
-            "\(board?.active.count ?? 0) 运行 · \(allDecisions) 待决定"
+        let status:String
+        if !fresh { status=problem.isEmpty ? "读数待更新":problem }
+        else if focus { status="专注中" }
+        else if let h=board?.handoff(at:now) { status=h.headline+" · 建议明天看 \(h.later) 件" }
+        else if board?.attention.handoff != nil { status="正在更新" }
+        else { status="\(board?.active.count ?? 0) 运行 · \(allDecisions) 待决定" }
         b.image=Brand.badge(22,waiting:fresh && !focus && n>0,quiet:fresh && focus)
         b.toolTip=Brand.name+" · "+status
         b.setAccessibilityLabel(Brand.name)

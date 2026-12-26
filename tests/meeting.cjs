@@ -35,6 +35,12 @@ const data={at,sources:{Codex:'模拟'},visible:['Codex'],modes:{Codex:'auto'},l
         if(suffix==='/office.png')return r.fulfill({path:path.join(root,'office.png')})
         if(suffix==='/history/'+id){details.push(id);return r.fulfill({json:rec})}
         if(suffix==='/history/'+bad)return r.fulfill({status:404})
+        // Retain one legacy response. A current service returns its per-meeting planning band.
+        if(width===1180&&suffix==='/data'){
+          const entries=data.attention.unresolved
+          data.attention.handoff={decisions:entries.length,later:0,verify:0,low:3*entries.length,high:6*entries.length,
+            rows:entries.map(item=>({...item,id:'meeting-k',low:3,high:6,bucket:'now',reason:'核对会议汇总并拍板'}))}
+        }
         const payload={'/round':live,'/looks':{},'/data':data,
           '/history':[{id,at,needs:true},{id:bad,at:at-1,unavailable:true}]}[suffix]
         if(!payload){errors.push(url);return r.abort()}
@@ -74,14 +80,18 @@ const data={at,sources:{Codex:'模拟'},visible:['Codex'],modes:{Codex:'auto'},l
       await page.click('#leave')
       await page.click('#night')
       const handoff=page.locator('#handoffRows')
+      assert.match(await page.innerText('#briefing'),width===1180?/粗估 3–6 分钟/:/暂不估时/)
+      if(width===1180)assert.match(await handoff.innerText(),/核对会议汇总并拍板/)
       await handoff.getByText('查看这场会').click()
       await page.waitForSelector('.archiveDecision')
       assert.match(await page.innerText('#room'),/之前的议题/)
       await page.click('#leave')
       await handoff.getByText('我已处理').click()
       await handoff.locator('summary').click()
+      assert.doesNotMatch(await page.innerText('#briefing'),/粗估 3–6 分钟/)
       await handoff.getByText('重新列入待办').click()
       await handoff.getByText('我已处理').waitFor()
+      if(width===1180)assert.match(await page.innerText('#briefing'),/粗估 3–6 分钟/)
       assert.deepEqual(actions,['resolve','reopen'])
       assert.deepEqual(errors,[])
       await page.close()

@@ -30,7 +30,7 @@ nav{gap:3px;background:#edeae0;padding:4px;border-radius:12px}nav button{font-si
 nav button[aria-pressed=true]{background:var(--ink);color:white}
 #list{position:absolute;inset:0;overflow:auto;scrollbar-width:thin}.wrap{position:relative;flex:1;min-height:375px}article{padding:15px 1px;border-bottom:1px dashed #d8d1c3}article b{font-size:12px}article p{margin-top:6px;font-size:14px;font-weight:560;overflow-wrap:anywhere}time{font:12px monospace;color:#796e5f;margin-left:auto}.badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;background:#eceae2}.busy{background:#a7efcf}.new{background:#ffe68b}.stop{background:#ffb6a1}.empty{text-align:center;color:#776e62;padding:60px 12px}.empty div{font-size:34px}
 #stamp{font-size:12px;padding:14px 0;border-top:1px solid #e7dfd0;color:#6b655a}
-#gate{margin-top:21px;border-radius:18px;background:#ffe595;padding:16px 22px;box-shadow:0 3px var(--ink)}
+
 summary{list-style:none;font-size:16px;font-weight:750}summary::-webkit-details-marker{display:none}summary:after{content:'＋';font-size:20px}details[open] summary:after{content:'－'}#gate p{margin:10px 0}
 footer{padding:20px 3px;font-size:12px;color:#746e62}dialog{width:min(94%,520px);padding:24px;max-height:86vh;overflow:auto;color:inherit}dialog::backdrop{background:#1b352d70;backdrop-filter:blur(4px)}
 dialog p,dialog small{font-size:13px;color:#6c655b;margin:10px 0}label{display:flex;align-items:center;gap:8px;font-weight:650;padding:9px 0;border-bottom:1px dashed #ded5c3}label small{margin:0 0 0 auto;font-weight:400}input{accent-color:#247c58;width:19px;height:19px}#save{background:#ffdf69;width:100%;margin-top:14px}#error{color:#ae3223}#night{background:#ffe7af}
@@ -376,23 +376,58 @@ body[data-custom-accent] #desk #focusTime:focus-visible{outline:2px solid var(--
 #usageFromSettings{margin:14px 0 0;text-decoration:underline;text-underline-offset:4px}
 #usageButton[hidden],#usageFromSettings[hidden]{display:none!important}
 /* Only explicit checks reveal details during focus. */
-#gate{background:#f4f8ff;scroll-margin:12px}
-#gate summary{gap:14px;line-height:1.45}
-#gate[open]>summary{padding-bottom:11px;border-bottom:1px solid #c7d2e0}
-#gate p,#coverage{font-size:14px;line-height:1.65;overflow-wrap:anywhere}
-#handoffRows{max-height:44vh;overflow:auto}
-#handoffRows .event{padding:14px 1px;border-color:#d3dde9}
-#handoffRows p,#gate #load{margin:6px 0 10px}#gate #coverage{margin:8px 0}#budget input{font-size:16px}
-#handoffRows small,#coverage{display:block;color:#465466}
-#handoffRows button,#review,#budget input,#budget button{border:1.5px solid #273647;padding:5px 11px;border-radius:12px;background:#fff}
-#handoffRows .eventActions button:first-child,#review{background:#26374a;color:white}
-#review{margin:8px 0;box-shadow:none}
-#budget{margin:14px 0 1px;border-top:1px solid #ccd6df;padding-top:12px}
-#budget summary{font-weight:600;font-size:14px}
-#budget .bar{gap:12px;flex-wrap:wrap;justify-content:start}
-#budget label{font-size:14px;border:0}
-#budget input{width:76px;font:inherit}
-#budget output{display:block;font-weight:650}
+#desk #gate{margin:0 0 13px;padding:0;border:0;border-radius:13px;box-shadow:none;background:#edf0fb;scroll-margin:12px;color:#222d44}
+#desk #gate>summary{display:flex;flex-wrap:wrap;background:#e3e8fd;color:#202939;gap:6px 17px;margin:0;padding:13px 17px;line-height:1.5;font-size:15px}
+#desk #gate>summary::after{content:'查看清单 ↘';margin-left:auto;font-size:13px;white-space:nowrap;color:#334268}
+#desk #gate[open]>summary::after{content:'收起清单 ↑'}
+#desk #gate>summary:focus-visible{outline:3px solid #374d81;outline-offset:-3px;border-radius:13px}
+#briefing .forecast{min-width:0;display:flex;gap:5px 11px;align-items:center;flex-wrap:wrap}
+#briefing .forecast strong{font-size:21px;letter-spacing:-.45px;line-height:1.35}
+#briefing .forecast em{font:inherit;display:inline-block;font-size:14px;background:#28365c;color:#fff;border-radius:8px;padding:2px 10px;font-variant-numeric:tabular-nums}
+#briefing .deferred{min-width:135px;flex:1;display:flex;align-items:center;gap:10px}
+#briefing .deferred b{white-space:nowrap;font-size:15px}
+#briefing .deferred span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;color:#425474;font-size:13px;font-weight:500}
+#briefing .verify{font-size:13px;color:#6d3c25}
+#desk #gate[data-state=unknown]>summary{background:#f3efe6;color:#544837}
+#desk #gate[data-state=quiet]>summary{background:transparent;color:#555778}
+#desk #gate[data-state=quiet]{background:transparent;margin-bottom:7px}
+#desk #gate[data-state=quiet]>summary{padding:0;font-size:13px;font-weight:550}
+#desk #gate :is(#load,#coverage){font-size:13px;color:#435170;line-height:1.6;overflow-wrap:anywhere;margin:11px 17px}
+#handoffRows{max-height:47vh;overflow:auto;scrollbar-width:thin;background:#fff;margin:0 8px;border-radius:10px}
+#handoffRows h3{margin:0;padding:10px 13px;font-size:13px;display:flex;align-items:center;gap:8px;background:#f3f6ff;color:#2b4164}
+#handoffRows h3:before{content:'';background:#8494ef;width:9px;height:9px;border-radius:50%}
+#handoffRows h3[data-bucket=later]:before{background:#41b694}
+#handoffRows h3[data-bucket=check]:before{background:#dd8754}
+#handoffRows .event{padding:12px 14px;border-color:#e1e6ee}
+#handoffRows h3+.event{border:0}
+#handoffRows .event b{font-size:13px;color:#44526e}
+#handoffRows .event p{margin:4px 0 2px;font-size:15px;font-weight:650;line-height:1.5;overflow-wrap:anywhere}
+#desk #handoffRows small{margin:2px 0;color:#485775;font-size:13px;overflow-wrap:anywhere}
+#desk #handoffRows button,#review{border:1.5px solid #273647;padding:6px 11px;border-radius:11px;background:#fff}
+#desk #handoffRows .eventActions button:first-child,#review{background:#28365c;color:white}
+#desk #handoffRows details summary{margin:0;padding:10px 14px;font-size:13px;color:#455370}
+#desk #handoffRows details[open] summary:after{content:'收起 −'}
+#review{margin:0 17px 13px}
+#desk #signal{font-size:16px}
+#list article.located{box-shadow:inset 3px 0 #647fce;background:#eff4ff;padding-inline:10px;outline:0}
+@media(max-width:900px){
+ #desk #gate>summary{display:grid;gap:6px 10px;grid-template-columns:minmax(0,1fr) auto;padding:11px 13px}
+ #briefing .forecast{grid-column:1/-1}
+ #briefing .deferred{grid-column:1/-1;align-items:start}
+ #briefing .deferred span{display:-webkit-box;white-space:normal;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+ #briefing .verify{grid-column:1}
+ #desk #gate>summary::after{grid-column:2}
+ #desk #gate[data-state=quiet]>summary{display:flex}
+}
+@media(max-width:500px){
+ #desk #gate>summary{font-size:14px;padding:11px}
+ #briefing .forecast strong{font-size:17px}
+ #briefing .forecast em{font-size:12px;padding:2px 7px}
+ #briefing .deferred b{font-size:13px}
+ #desk #gate :is(#load,#coverage){margin:9px 12px;font-size:12px}
+ #handoffRows .event{padding:10px 11px}
+ #desk #handoffRows button{font-size:12px;padding:5px 8px}
+}
 #scopeNotice:not(:empty){padding:7px 12px;background:#d6eee9;border-radius:11px;margin-bottom:12px;font-size:14px}
 #focusNote{display:grid;align-content:center;text-align:center;padding:24px;gap:14px;background:#f3f2ff;border:var(--line);border-radius:24px;box-shadow:0 4px var(--ink)}
 #focusNote strong{font-size:clamp(22px,2.3vw,32px);letter-spacing:-1px}
@@ -400,14 +435,18 @@ body[data-custom-accent] #desk #focusTime:focus-visible{outline:2px solid var(--
 #focusNote button{justify-self:center}
 #focusNote[hidden],#inbox[hidden],#counts[hidden],#meet[hidden],#pauseTeam[hidden],#sessionButton[hidden],#review[hidden],#createTask[hidden]{display:none!important}
 body.focusing .pet *,body.focusing #land *{animation:none!important}
-@media(max-width:610px){#gate{padding:12px 14px}#gate summary{font-size:15px}#budget .bar{gap:0 12px}#budget label{padding:5px 0}#gate .event>div:first-child{min-width:min(185px,100%)}#focusNote{gap:8px}#focusNote svg{width:78px}}
+@media(max-width:610px){#gate .event>div:first-child{min-width:min(185px,100%)}#focusNote{gap:8px}#focusNote svg{width:78px}}
 @media(prefers-reduced-motion:reduce){.pet *,#land *{animation:none!important}}
 </style>
 <main>
 <header><div class="brand"><svg width="40" height="38" viewBox="0 0 44 40"><g stroke="#352d29" stroke-width="3"><path fill="#ff864e" d="M4 18Q-2 -6 15 6Q22 4 29 6Q47 -6 40 18Q47 37 22 37Q-3 37 4 18Z"/><path fill="#fff2ce" d="M5 21Q11 11 22 26Q33 11 39 21Q42 36 22 36Q2 36 5 21Z" stroke="none"/><path stroke-linecap="round" d="M13 19v3m18-3v3m-11 5h4"/></g></svg><span id="brandName">余量</span><em>AI CLUB</em></div>
 <div class="tools"><button class="pill" id="meet">开会</button><button class="pill" id="dress" disabled>换形象</button><button class="pill" id="privacy">隐藏标题</button><button class="pill" id="usageButton" aria-haspopup="dialog" aria-controls="usageView">额度</button><button class="pill" id="manage">接入管理</button><button class="pill" id="night">收工检查</button></div></header>
 <div id="error" role="alert"></div><div id="scopeNotice"></div>
-<div id="desk"><div id="deskTop"><div><button id="signal">正在检查状态…</button><span id="pulse"></span></div><div id="controls"><button id="sessionButton">后台任务</button><button id="focusTime">专注 45 分钟</button><button id="pauseTeam" title="仅暂停本面板会议的下一阶段，当前任务继续">暂停会议派单</button></div></div><details id="tray"><summary><span id="deskTitle">待我处理与最近变动</span></summary>
+<div id="desk"><details id="gate">
+<summary id="briefing">正在整理交班单…</summary>
+<p id="load"></p><div id="handoffRows"></div><small id="coverage"></small><button id="review" hidden></button>
+</details>
+<div id="deskTop"><div><button id="signal">正在检查状态…</button><span id="pulse"></span></div><div id="controls"><button id="sessionButton">后台任务</button><button id="focusTime">专注 45 分钟</button><button id="pauseTeam" title="仅暂停本面板会议的下一阶段，当前任务继续">暂停会议派单</button></div></div><details id="tray"><summary><span id="deskTitle">待我处理与最近变动</span></summary>
 <div id="filters"></div><div id="events"></div><button id="seenAll">变动已阅</button>
 <span id="readScope"></span><small>「已看过」只收起本地提醒。暂停派单只影响会议的后续步骤。</small></details></div><div class="layout"><div class="field">
 <svg id="land" viewBox="0 0 800 660" preserveAspectRatio="none">
@@ -430,12 +469,6 @@ body.focusing .pet *,body.focusing #land *{animation:none!important}
 <aside id="inbox"><div class="bar"><h2 id="heading">消息簿</h2><button id="clear">全部成员 ↗</button></div><div id="sub">只看本机 · 不会给 AI 发消息</div>
 <nav id="tabs"></nav><div class="wrap"><div id="list"></div></div>
 <div class="bar" id="stamp"><span id="stamptext">读取本机中…</span><button id="refresh">↻ 刷新</button></div></aside></div>
-<details id="gate"><summary>再开一个任务，你今天还有空验收吗？</summary><p id="load"></p><div id="handoffRows"></div><small id="coverage"></small><button id="review" hidden></button>
-<details id="budget"><summary>再接一件，时间够吗？</summary>
-<div class="bar"><label>我有 <input id="timeLeft" type="number" min="0" max="1440" step="1" inputmode="numeric"> 分钟</label>
-<label>每件要看 <input id="perItem" type="number" min="1" max="1440" step="1" inputmode="numeric"> 分钟</label>
-<button id="resetBudget">清空</button></div>
-<output id="budgetResult" aria-live="polite"></output><small>只算等你决定的事，按同样时长多估一件。数字留在本页，刷新即清空。</small></details></details>
 <div id="notice" role="status"></div><footer>本机监测 · 最近 24 小时及可见侧栏 · 每 15 秒更新 · 点工位或消息打开，切到应用可能会将消息标为已读。未读不代表必须处理，休息不代表任务已验收。</footer>
 <dialog id="usageView" aria-labelledby="usageTitle">
 <div class="bar"><h2 id="usageTitle">额度与用量</h2><button id="closeUsage">收起</button></div>
@@ -606,7 +639,7 @@ function handleRoute(){
  if(hash.startsWith('#looks')&&!looksReady)return;
  pendingHash='';
  if(/^#meeting-[\w-]+$/.test(hash)&&!data.only){openMeetingRecord(hash.slice(9));return}
- if(hash==='#handoff'){showHandoff(true);return}
+ if(hash==='#handoff'){for(const modal of document.querySelectorAll('dialog[open]'))modal.close();showHandoff(true);return}
  if(!['#attention','#tasks','#room','#usage','#manage','#looks','#looks-cow'].includes(hash))return;
  for(const modal of document.querySelectorAll('dialog[open]'))modal.close();
  if(hash==='#tasks')openSeats();
@@ -645,7 +678,7 @@ async function attention(cmd,rev){
  if(working)return;working=true;
  try{
  const payload={cmd,rev};
- if(cmd==='seen')payload.revs=data.attention.changes.map(x=>x.rev);
+ if(cmd==='seen')payload.revs=rev?[rev]:data.attention.changes.map(x=>x.rev);
  const response=await fetch(location.pathname+'/attention',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
  if(!response.ok)throw Error();
  if(cmd==='focus'){$('tray').open=false;$('gate').open=false;night=false;document.body.classList.remove('dim');$('night').textContent='收工检查'}
@@ -743,13 +776,18 @@ $('usageView').addEventListener('close',()=>clearTimeout(usageDeadline));
 $('usageButton').onclick=()=>{$('usageView').showModal();drawUsage();$('usageView').scrollTop=0};
 $('closeUsage').onclick=()=>$('usageView').close();
 let quietSince=0,staleTimer;
+function briefDeadline(){
+ const a=data?.attention,requests=a?.unresolved||a?.queue||[];
+ return requests.reduce((deadline,r)=>r.kind==='decision'&&Number.isFinite(r.expiresAt)?Math.min(deadline,r.expiresAt):deadline,data?.at+60)
+}
 function fresh(){
  const age=Date.now()/1000-data?.at;
- return !failures&&Number.isFinite(age)&&age>=-5&&age<60
+ return !failures&&Number.isFinite(age)&&age>=-5&&age<60&&Date.now()/1000<briefDeadline()
 }
 function dashboard(){
  drawUsage();
- const a=data.attention;if(!a)return;
+ const a=data.attention;
+ if(!a){$('signal').textContent='待办信息待核实';$('pulse').textContent='';$('filters').replaceChildren();$('events').replaceChildren();$('seenAll').hidden=true;return}
  const now=Date.now()/1000,focused=a.focus>now;
  if(focused&&quietSince!==a.focus){
    peek=false;night=false;$('night').textContent='收工检查';
@@ -774,7 +812,7 @@ function dashboard(){
  $('pauseTeam').textContent=focused?'会议派单设置':data.paused?'恢复会议派单':'暂停会议派单';
  $('pauseTeam').onclick=()=>focused?$('meet').click():attention(data.paused?'resume':'pause');
  $('desk').classList.toggle('quiet',focused);
- $('signal').textContent=focused?'专注中 · '+clockText(a.focus)+' 结束':count?count+' 件事等你决定':stops?stops+' 条异常待排查':all.length?'还有 '+all.length+' 件已推迟或收起提醒':'暂未检测到明确请求';
+ $('signal').textContent=focused?'专注中 · '+clockText(a.focus)+' 结束':count?'查看当前提醒 ›':stops?stops+' 条异常待排查':all.length?'还有 '+all.length+' 件已推迟或收起提醒':'暂未检测到明确请求';
  const incomplete=Object.entries(data.sources).filter(([,v])=>/过期|不可读|未获/.test(v)).map(([k,v])=>k+' · '+v);
  $('readScope').textContent=[...incomplete,'已有对话只显示可读状态。未读、空闲和侧栏的「准备就绪」都不会算作待决定事项。'].join('　');
  const own=(data.managed||[]),waiting=own.filter(askSeat).length;
@@ -876,7 +914,7 @@ async function update(){
  if(!r.ok)throw Error();
  data=await r.json();failures=0;draw();$('error').textContent='';
  clearTimeout(staleTimer);
- staleTimer=setTimeout(()=>{if(!fresh())markStale()},Math.max(0,60002+data.at*1000-Date.now()));
+ staleTimer=setTimeout(()=>{if(!fresh())markStale()},Math.max(0,2+briefDeadline()*1000-Date.now()));
  if(!looksReady)loadLooks();
  handleRoute()
  }catch(e){
@@ -903,85 +941,144 @@ function showHandoff(on){
  $('gate').open=on;draw();
  if(on)$('gate').scrollIntoView({block:'start'})
 }
+function clearBrief(state,title,detail=''){
+ $('gate').dataset.state=state;
+ $('briefing').textContent=title;
+ $('load').textContent=detail;
+ $('handoffRows').replaceChildren();
+ $('coverage').textContent='';
+ $('review').hidden=true;$('review').onclick=null
+}
 function markStale(){
  $('signal').textContent='当前状态待核实';
  $('pulse').textContent='上次读取 '+clockText(data.at)+' · 请刷新';
- $('handoffRows').replaceChildren();
  $('events').replaceChildren(make('p','上次记录已过期。刷新后再处理。'));
  $('filters').replaceChildren();$('seenAll').hidden=true;
  $('stamptext').textContent='旧记录 · '+clockText(data.at);
  $('list').inert=true;$('yard').inert=true;$('counts').inert=true;
  $('focusTime').disabled=$('pauseTeam').disabled=true;
  $('hero').textContent='上次记录，等待刷新。';
- $('gate').querySelector('summary').textContent='收工检查 · 信息已过期';
- $('load').textContent='暂时无法核对任务。请先刷新，别重复提交。';
- $('handoffRows').replaceChildren();$('coverage').textContent='';$('review').hidden=true;
- $('budgetResult').textContent='';
+ clearBrief('unknown','收工检查 · 信息已过期','暂时无法核对任务。请先刷新，别重复提交。');
+ $('review').hidden=false;$('review').textContent='重新读取';$('review').onclick=update
 }
-function estimate(){
- const left=$('timeLeft'),per=$('perItem'),out=$('budgetResult');
- if(!data||!left.value||!per.value||!fresh()){out.textContent='';return}
- if(!$('handoffRows').children.length&&!data.items.length&&!data.managed?.length){out.textContent='暂无可见任务。请先核对来源，再估算时间。';return}
- if(!left.validity.valid||!per.validity.valid){out.textContent='请填写一天内的整分钟数，每件至少 1 分钟。';return}
- const a=data.attention,n=(a.unresolved||a.queue).filter(x=>x.kind==='decision').length;
- const total=n*per.valueAsNumber,more=total+per.valueAsNumber,delta=left.valueAsNumber-more;
- out.textContent='可见待决定 '+n+' 件约 '+total+' 分钟。多接一件共 '+more+' 分钟，'+(delta<0?'超出 '+(-delta)+' 分钟。':delta?'还剩 '+delta+' 分钟。':'刚好用完。')
+// Only use estimates supplied by the current snapshot. A missing or partial
+// plan must never look like a zero-minute workload.
+function validPlan(h){
+ const count=n=>Number.isSafeInteger(n)&&n>=0;
+ if(!h||!Array.isArray(h.rows)||![h.decisions,h.low,h.high,h.later,h.verify].every(count))return false;
+ let decisions=0,low=0,high=0,later=0,verify=0;
+ for(const r of h.rows){
+   if(!r||!['now','later','check'].includes(r.bucket)||!['decision','new','stop','check','done'].includes(r.kind)||
+      typeof r.title!=='string'||typeof r.reason!=='string'||typeof r.app!=='string'||
+      !count(r.low)||!count(r.high)||r.low>r.high)return false;
+   if(r.kind==='decision'){if(!r.low)return false;decisions++;low+=r.low;high+=r.high}
+   if(r.bucket==='later')later++;
+   if(r.bucket==='check')verify++
+ }
+ return decisions===h.decisions&&low===h.low&&high===h.high&&later===h.later&&verify===h.verify
 }
-$('timeLeft').oninput=$('perItem').oninput=estimate;
-$('resetBudget').onclick=()=>{$('perItem').value=$('timeLeft').value='';estimate()};
+function minutesFor(row){
+ return (row.low===row.high?row.low:row.low+'–'+row.high)+' 分钟'
+}
+function renderBrief(plan,gaps){
+ const brief=$('briefing'),primary=make('span','','forecast'),tomorrow=make('span','','deferred');
+ primary.append(make('strong',plan.decisions?plan.decisions+' 件等我拍板':'暂未发现待拍板事项'));
+ if(plan.decisions)primary.append(make('em','粗估 '+minutesFor(plan)));
+ tomorrow.append(make('b',plan.later?'明天再看 '+plan.later+' 件':'暂无建议推迟的事'));
+ const later=plan.rows.filter(x=>x.bucket==='later');
+ if(later.length){
+   const names=[...new Set(later.map(x=>x.app))];
+   const preview=hide?names.join('、'):later.map(x=>x.app+' · '+x.title).join('　');
+   tomorrow.append(make('span',preview))
+ }
+ const notes=[];
+ if(plan.verify)notes.push(plan.verify+' 条待核实');
+ if(gaps.length)notes.push('部分来源受限');
+ $('gate').dataset.state='ready';
+ brief.replaceChildren(primary,tomorrow);
+ if(notes.length)brief.append(make('span',notes.join(' · '),'verify'))
+}
 function handoff(rows,focused){
- const a=data.attention;if(!a)return;
- const gate=$('gate'),now=Date.now()/1000;
+ const a=data.attention,gate=$('gate'),now=Date.now()/1000;
  if(!fresh()){markStale();return}
- const all=a.unresolved||a.queue,asks=all.filter(x=>x.kind==='decision'),stops=all.filter(x=>x.kind==='stop');
- const pending=rows.filter(x=>x.candidate&&!x.needs);
+ if(focused&&!gate.open){clearBrief('quiet','专注中 · 收工清单已收起');return}
+ const list=$('handoffRows'),review=$('review'),all=a?.unresolved||a?.queue||[];
+ const gaps=Object.entries(data.sources).filter(([k,v])=>/过期|不可读|未获|未检测|仅可见侧栏|暂无侧栏|未找到/.test(v)||((data.only===k||data.modes?.[k]==='pin')&&/未发现|无记录|暂无可读|无可见|已关闭/.test(v)));
  const busy=rows.filter(x=>!x.needs&&x.state==='busy').length;
- const news=rows.filter(x=>!x.needs&&!x.candidate&&x.state==='new').length;
- const unknown=rows.filter(x=>!x.needs&&!x.candidate&&x.state==='unknown').length;
- const gaps=Object.entries(data.sources).filter(([k,v])=>/过期|不可读|未获|未检测|仅可见侧栏|暂无侧栏|未找到/.test(v)||((data.only===k||data.modes[k]==='pin')&&/未发现|无记录|暂无可读|无可见|已关闭/.test(v)));
- const hint=asks.length?asks.length+' 件等你决定':stops.length||pending.length?'先核对异常':'当前记录里没有明确请求';
- gate.querySelector('summary').textContent=focused&&!gate.open?'收工检查 · 主动展开才显示进度':'收工检查 · '+hint;
- if(!gate.open)return;
- const lines=[busy+' 条运行中',news+' 条普通回复',stops.length+pending.length+' 条待核实'];
+ const plan=validPlan(a?.handoff)&&a.handoff.decisions===all.filter(r=>r.kind==='decision').length?a.handoff:null;
+ const empty=!rows.length&&!all.length&&!plan?.rows.length&&!a?.resolved?.length&&!data.meetingRunning;
+ const notices=new Map(all.map(x=>[x.rev,x]));
+ const items=new Map(rows.map(r=>[JSON.stringify([r.app,r.id]),r]));
+ if(!plan||empty){
+   const msg=empty?'暂无可核对的记录':'未收到完整的交班单';
+   clearBrief('unknown',msg+' · 暂不估时')
+ }else renderBrief(plan,gaps);
+ if(!gate.open){
+   list.replaceChildren();$('load').textContent='';$('coverage').textContent='';review.hidden=true;return
+ }
+ const lines=[];
+ if(plan&&plan.decisions)lines.push('只估你看完并拍板的时间，按事项类型和材料长度粗算。');
+ if(!plan&&!empty)lines.push('先核对原待办。请确认工作台与服务已更新到同一版本。');
+ if(busy)lines.push(busy+' 条运行中');
  if(data.meetingRunning)lines.push(data.paused?'会议等待恢复派单':'会议进行中');
- $('load').textContent=lines.join('　·　');
- const list=$('handoffRows');
- function item(x,handled=false){
+ $('load').textContent=lines.join('　');
+ function item(source,handled=false){
+   const record=items.get(JSON.stringify([source.app,source.id]));
+   const notice=notices.get(source.rev);
+   const x={...notice,...source};
    const node=make('div','','event'),info=make('div',''),actions=make('div','','eventActions');
-   const label=handled?'本机已处理':x.kind==='decision'?'等你决定':x.problem||'待核实';
-   info.append(make('b',x.app+' · '+label),make('p',hide?'已隐藏标题':x.title));
+   const label=handled?'本机已处理':({decision:'等我拍板',done:'本轮已结束',new:'新回复',stop:'异常',check:'待核实'})[x.kind]||'待核实';
+   node.dataset.kind=x.kind;
+   info.append(make('b',x.app+' · '+label+(x.kind==='decision'&&!handled&&x.low?' · 约 '+minutesFor(x):'')),
+               make('p',hide?'已隐藏标题':x.title));
+   if(x.reason&&!handled)info.append(make('small',x.reason));
    if(x.expiresAt)info.append(make('small',clockText(x.expiresAt)+' 前确认，超过时限需核实'));
    if(!handled&&x.seen)info.append(make('small','只收起了提醒，事情还在等你。'));
    else if(!handled&&x.until>now)info.append(make('small',clockText(x.until)+' 再提醒'));
    if(x.meeting)actions.append(btn('查看这场会',()=>showMeeting(x)));
    else if(x.managed)actions.append(btn('查看任务',()=>openSeats(x.id)));
-   else if(data.launch.includes(x.app))actions.append(btn(x.route||'打开应用',()=>jumpTo(x.app,x)));
+   else if(data.launch?.includes(x.app))actions.append(btn(record?.route||x.route||'打开应用',()=>jumpTo(x.app,x)));
+   else if(record)actions.append(btn('查看记录',()=>{
+     peek=true;choose(x.app,'all');
+     const card=$('list').children[rows.filter(r=>r.app===x.app).indexOf(record)];
+     if(card){card.classList.add('located');card.tabIndex=-1;card.focus({preventScroll:true});card.scrollIntoView({block:'nearest'})}
+   }));
    else info.append(make('small','请在 '+x.app+' 核对原记录。'));
-   if(!handled&&(x.seen||x.until>now))actions.append(btn('恢复提醒',()=>attention('undo',x.rev)));
-   if(x.meetingId)actions.append(btn(handled?'重新列入待办':'我已处理',()=>attention(handled?'reopen':'resolve',x.rev)));
+   if(x.kind==='done'&&x.rev&&!handled)actions.append(btn('我看过了',()=>attention('seen',x.rev)));
+   if(!handled&&notice){
+     if(x.seen||x.until>now)actions.append(btn('恢复提醒',()=>attention('undo',x.rev)));
+     else if(x.kind==='decision'&&(!x.expiresAt||x.expiresAt>now+1850)){
+       actions.append(btn('稍后 30 分钟',()=>attention('later',x.rev)))
+     }
+   }
+   if(x.meetingId&&(handled||notice))actions.append(btn(handled?'重新列入待办':'我已处理',()=>attention(handled?'reopen':'resolve',x.rev)));
    node.append(info,actions);return node
  }
- const nodes=[...asks,...stops,...pending].map(x=>item(x));
- if(a.resolved?.length){
-    const done=make('details','');done.open=!!list.querySelector('details[open]');
-    done.append(make('summary','本机已处理的会议 · '+a.resolved.length),...a.resolved.map(x=>item(x,true)));nodes.push(done)
+ const nodes=[];
+ if(plan){
+   for(const [bucket,title] of [['now','现在先看'],['check','先核实，再安排'],['later','明天再看']]){
+     const group=plan.rows.filter(x=>x.bucket===bucket);
+     if(!group.length)continue;
+     const label=make('h3',title+' · '+group.length);
+     label.dataset.bucket=bucket;nodes.push(label,...group.map(x=>item(x)))
+   }
+ }else nodes.push(...all.map(x=>item(x)));
+ if(a?.resolved?.length){
+   const done=make('details','');done.open=!!list.querySelector('details[open]');
+   done.append(make('summary','本机已处理的会议 · '+a.resolved.length),...a.resolved.map(x=>item(x,true)));nodes.push(done)
  }
  list.replaceChildren(...nodes);
  const notes=[];
  if(gaps.length)notes.push('读取受限：'+gaps.map(([k,v])=>k+'（'+v+'）').join('、')+'。');
- if(unknown)notes.push(unknown+' 条状态不明。');
- if(!rows.length&&!all.length)notes.push('暂无可见任务。请在接入管理核对来源。');
- if(data.meetingRunning||busy)notes.push('仍在执行的本机任务需要电脑保持唤醒和联网。');
+ if(empty)notes.push('暂无可见任务。请在接入管理核对来源。');
+ if(data.meetingRunning||busy)notes.push('本机任务继续运行需要电脑保持唤醒和联网。');
  if(all.some(x=>x.meeting))notes.push('标记处理仅影响本机待办，不会发送决定。');
- notes.push('根据 '+clockText(data.at)+' 可读记录整理。普通回复可以晚点看。');
+ notes.push('按 '+clockText(data.at)+' 的可见记录整理。若另有交付期限，请以实际约定为准。');
  $('coverage').textContent=notes.join(' ');
- const review=$('review');review.hidden=false;
- if(gaps.length||(!rows.length&&!all.length)){review.textContent='核对接入范围';review.onclick=()=>$('manage').click()}
- else if(news||unknown||busy){
-    review.textContent=news?'看普通回复':unknown?'核对未知记录':'看运行记录';
-    review.onclick=()=>{peek=true;choose('',news?'new':unknown?'all':'busy');$('inbox').scrollIntoView({block:'nearest'})}
- }else review.hidden=true;
- estimate()
+ review.hidden=false;
+ if(gaps.length||empty){review.textContent='核对接入范围';review.onclick=()=>$('manage').click()}
+ else if(busy){review.textContent='看运行记录';review.onclick=()=>{peek=true;choose('','busy');$('inbox').scrollIntoView({block:'nearest'})}}
+ else review.hidden=true
 }
 $('gate').ontoggle=()=>{
  if(!data)return;

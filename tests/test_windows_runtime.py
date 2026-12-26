@@ -5,6 +5,7 @@ The shipped selfcheck also compiles and runs a pure C# check on Windows.
 """
 from contextlib import redirect_stdout
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -112,14 +113,77 @@ with patch.object(sys,'platform','win32'),patch('winhost.tray') as tray:
             http.assert_not_called()
 
     def test_counts_focus_and_no_private_content(self):
-        attention=dict(focus=0,queue=[],unresolved=[dict(kind='decision',seen=True),dict(kind='stop')])
-        data=dict(attention=attention,only='WorkBuddy',items=[dict(state='busy',title='不应进入托盘')])
-        self.assertEqual(winhost.tray_summary(data,100),'WorkBuddy · 1 待决定 · 1 进行中')
+        report=dict(decisions=2,low=4,high=8,later=3,verify=1,
+                    rows=[dict(title='不应进入托盘',reason='不应泄漏',meetingId='secret')])
+        attention=dict(focus=0,queue=[],unresolved=[dict(kind='decision',seen=True),
+            dict(kind='decision',until=900),dict(kind='stop')],handoff=report)
+        data=dict(at=100,attention=attention,only='WorkBuddy',
+                  items=[dict(state='busy',title='不应进入托盘'),dict(state='busy',needs=True)])
+        self.assertEqual(winhost.tray_summary(data,100),
+                         'WorkBuddy · 2 件等我拍板 · 约 4–8 分钟\n3 件可明天看 · 1 件待核实 · 1 进行中')
         attention['focus']=100.25
-        self.assertEqual(winhost.tray_summary(data,100),'WorkBuddy · 专注中 · 还剩 1 分钟')
+        self.assertEqual(winhost.tray_summary(data,100),'专注中 · 还剩 1 分钟')
         data.update(items=[],only='不应进入托盘')
         attention['unresolved']=[]
+        report.update(decisions=0,low=0,high=0,verify=0)
+        self.assertEqual(winhost.tray_summary(data,101),'暂无待拍板事项\n3 件可明天看 · 0 进行中')
+        report.update(later=0)
         self.assertEqual(winhost.tray_summary(data,101),'暂无记录 · 查看接入管理')
+
+    def test_estimate_no_title_or_unverified_zero(self):
+        report=dict(decisions=1,low=3,high=3,later=0,verify=2,rows=[])
+        data=dict(at=100,attention=dict(focus=0,handoff=report),only='未知来源',
+                  managedBusy=1,meetingRunning=True,items=[])
+        self.assertEqual(winhost.tray_summary(data,100),
+                         '1 件等我拍板 · 约 3 分钟\n0 件可明天看 · 2 件待核实 · 2 进行中')
+        for bad in (None,{},dict(report,low='私人字段'),dict(report,high=1),dict(report,verify=True),
+                    dict(report,later=-1),dict(report,decisions=0)):
+            data['attention']['handoff']=bad
+            self.assertEqual(winhost.tray_summary(data,100),'收工清单待更新')
+        data['attention']['handoff']=report
+        for at in (None,0,55,500,'now'):
+            data['at']=at
+            self.assertEqual(winhost.tray_summary(data,100),'读数待更新 · 请检查本机状态')
+
+    def test_service_invalidated_during_refresh(self):
+        addr='http://127.0.0.1:12345/synthetic'
+        with (patch.object(winhost,'ROOT',self.project),patch.object(launch,'start_service',return_value=addr),
+              patch.object(launch,'verify_page'),patch('http.client.HTTPConnection') as http,
+              redirect_stdout(io.StringIO()) as output):
+            reply=http.return_value.getresponse.return_value
+            reply.status=409
+            reply.read.return_value=json.dumps({'private':'不得输出'})
+            for action in ('summary','focus','return'):
+                self.assertEqual(winhost.tray_request([action,self.binary]),43)
+            reply.read.assert_not_called()
+            self.assertEqual(output.getvalue(),'')
+
+    def test_service_handoff_through_bridge(self):
+        # Feed the actual ledger result through the Python bridge, including
+        # a handoff title that must never reach the tray or its tooltip.
+        import attention
+        now=100000
+        def row(key,state,**extra):
+            return dict(app='WorkBuddy',id=key,title='个人内容请勿显示',state=state,ts=now,**extra)
+        data=dict(at=now,only='WorkBuddy',items=[
+            row('1','idle',needs=True),row('2','done'),row('3','unknown'),row('4','busy'),
+            row('5','new',canWait=True)])
+        with patch.object(attention,'read',return_value={}),patch.object(attention.time,'time',return_value=now):
+            data['attention']=attention.sync(data,dict(unavailable=True),persist=False)
+        h=data['attention']['handoff']
+        self.assertEqual([x['id'] for x in h['rows'] if x['bucket']=='later'],['5'])
+        self.assertEqual((h['decisions'],h['later'],h['verify']),(1,1,1))
+        with (patch.object(winhost,'ROOT',self.project),patch.object(launch,'start_service',
+              return_value='http://127.0.0.1:12345/synthetic'),patch.object(launch,'verify_page'),
+              patch('http.client.HTTPConnection') as http,patch.object(winhost.time,'time',return_value=now),
+              redirect_stdout(io.StringIO()) as output):
+            reply=http.return_value.getresponse.return_value
+            reply.status=200
+            reply.read.return_value=json.dumps(data).encode('utf8')
+            self.assertEqual(winhost.tray_request(['summary',self.binary]),0)
+            http.return_value.request.assert_called_once_with('GET','/synthetic/data')
+        self.assertEqual(output.getvalue(),
+            f"WorkBuddy · 1 件等我拍板 · 约 {h['low']}–{h['high']} 分钟\n1 件可明天看 · 1 件待核实 · 1 进行中\n")
 
     def test_cmd_encoding_and_check_mode(self):
         raw=(SKILL/'start-windows.cmd').read_bytes()

@@ -431,10 +431,12 @@ def show_status(url=None):
     entries=view['items']
     q=view['attention']['queue']
     unresolved=view['attention'].get('unresolved',q)
+    estimate=view['attention'].get('handoff')
+    handoff={k:estimate[k] for k in ('decisions','low','high','later','verify')} if estimate else None
     now=time.time()
     active=[x for x in q if x['until']<=now]
     print(json.dumps(dict(panel='已连接' if url else '未运行，仅读取本机来源',
-        only=view.get('only'),
+        only=view.get('only'),handoff=handoff,
         unresolved=Counter(r['kind'] for r in unresolved),
         silenced=sum(bool(r.get('seen')) for r in unresolved),
         clients={k:view['sources'].get(k,'未接入' if view.get('only') else '当前服务未提供来源状态') for k in

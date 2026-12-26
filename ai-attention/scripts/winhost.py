@@ -110,25 +110,51 @@ def bridge(action):
     try:
         if action in ('focus','return'):
             conn.request('POST',u.path+'/attention',json.dumps(dict(cmd=action)),{'Origin':'http://'+u.netloc,'Content-Type':'application/json'})
-            if conn.getresponse().status!=204:raise ValueError
+            status=conn.getresponse().status
+            if status==409:raise SystemExit('已有工作台的版本或读取范围已变。')
+            if status!=204:raise ValueError
             return
         if action!='summary':raise ValueError
         conn.request('GET',u.path+'/data')
         response=conn.getresponse()
+        if response.status==409:raise SystemExit('已有工作台的版本或读取范围已变。')
         if response.status!=200:raise ValueError
         print(tray_summary(json.loads(response.read()),time.time()))
     finally:conn.close()
 
 def tray_summary(data,now):
+    """Two clickable lines for a fresh estimate. Never emit a title, ID or row."""
     from collect import SINGLE
+    import math
+    at=data.get('at')
+    if type(at) not in (int,float) or not -5<=now-at<45:
+        return '读数待更新 · 请检查本机状态'
     a=data['attention']
+    focus=a.get('focus')
+    if type(focus) not in (int,float) or not math.isfinite(focus):
+        return '读数待更新 · 请检查本机状态'
+    if focus>now:return '专注中 · 还剩 %d 分钟'%math.ceil((focus-now)/60)
     prefix=(data['only']+' · ') if data.get('only') in SINGLE else ''
-    if a['focus']>now:
-        import math
-        return prefix+'专注中 · 还剩 %d 分钟'%math.ceil((a['focus']-now)/60)
-    waiting=sum(x['kind']=='decision' for x in a.get('unresolved',a['queue']))
-    busy=sum(i['state']=='busy' for i in data['items'])+data.get('managedBusy',0)
-    return prefix+('%d 待决定 · %d 进行中'%(waiting,busy) if data['items'] or waiting or busy else '暂无记录 · 查看接入管理')
+    managed=data.get('managedBusy',0)
+    if type(managed)!=int or managed<0:raise ValueError
+    busy=sum(i['state']=='busy' and not i.get('needs') for i in data['items'])+managed
+    if data.get('meetingRunning') is True:busy+=1
+    h=a.get('handoff')
+    fields=('decisions','low','high','later','verify')
+    if not isinstance(h,dict) or any(type(h.get(k))!=int or h[k]<0 for k in fields):
+        return prefix+'收工清单待更新'
+    waiting,low,high,later,verify=(h[k] for k in fields)
+    if high<low or bool(waiting)!=bool(high):return prefix+'收工清单待更新'
+    if not (data['items'] or waiting or later or verify or busy):
+        return prefix+'暂无记录 · 查看接入管理'
+    headline='暂无待拍板事项'
+    if waiting:
+        minutes=str(low) if low==high else f'{low}–{high}'
+        headline=f'{waiting} 件等我拍板 · 约 {minutes} 分钟'
+    details=[f'{later} 件可明天看']
+    if verify:details.append(f'{verify} 件待核实')
+    details.append(f'{busy} 进行中')
+    return prefix+headline+'\n'+' · '.join(details)
 
 def tray_request(args):
     # An old executable can survive a rebuild via HKCU Run. Its name includes the

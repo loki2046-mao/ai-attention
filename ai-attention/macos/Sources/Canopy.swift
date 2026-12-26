@@ -79,6 +79,7 @@ struct Canopy:View {
     @State private var details=false
     @State private var showScope=false
     @State private var peek=false
+    @State private var expandHandoff=false
     private var d:Board?{tray.board}
     private var dark:Bool{theme == .dark}
     private var paper:Color{dark ? Color(0x202221):Color(0xf7f9fc)}
@@ -101,6 +102,13 @@ struct Canopy:View {
         if !tray.fresh {return d==nil ? "正在读取状态":"读数待更新"}
         if tray.tab==3 {return "各家剩余额度"}
         if tray.focus {return "专注中 · "+timeText(d?.attention.focus ?? 0)+" 结束"}
+        if let h=d?.handoff(at:tray.now) {
+            if h.decisions>0 {return h.headline}
+            if d?.all.isEmpty==true && h.rows.isEmpty { return "暂无可核对的任务" }
+            if active>0 {return "0 件等你拍板 · \(active) 个进行中"}
+            return h.headline
+        }
+        if d?.attention.handoff != nil {return "正在更新待办"}
         if !asks.isEmpty {return active>0 ? "\(active) 个进行中 · \(asks.count) 个待决定":"有 \(asks.count) 件事等你决定"}
         if !issues.isEmpty {return "\(issues.count) 条记录待查"}
         if !later.isEmpty || !silenced.isEmpty {return "\(later.count+silenced.count) 件已推迟或收起提醒"}
@@ -132,6 +140,9 @@ struct Canopy:View {
                 VStack(spacing:0){
                     hero
                     if !tray.fresh {offline}
+                    if tray.fresh, !tray.focus, tray.tab != 3, let h=d?.handoff(at:tray.now) {
+                        handoffBar(h)
+                    }
                     if card != nil {questionBlock.padding(.horizontal,14).padding(.bottom,10)}
                     if tray.focus && !peek {
                         VStack(spacing:9){
@@ -168,8 +179,8 @@ struct Canopy:View {
         }.frame(width:390).frame(maxHeight:.infinity,alignment:.top)
         .foregroundStyle(ink).font(.system(size:13)).background(paper).clipShape(RoundedRectangle(cornerRadius:20,style:.continuous))
         .buttonStyle(SoftPress())
-        .onChange(of:tray.focus){_,_ in peek=false;member="";tray.expanded=nil;tray.confirm=nil;tray.tab=tray.homeTab}
-        .onChange(of:tray.hidden){_,_ in fullProposal=false;member=""}
+        .onChange(of:tray.focus){_,_ in expandHandoff=false;peek=false;member="";tray.expanded=nil;tray.confirm=nil;tray.tab=tray.homeTab}
+        .onChange(of:tray.hidden){_,_ in expandHandoff=false;fullProposal=false;member=""}
         .onChange(of:asks.map(\.rev)){_,_ in questionIndex=0;fullProposal=false}
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in login.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in login.refresh() }
@@ -209,6 +220,70 @@ struct Canopy:View {
             Rectangle().fill(paper).frame(height:12).clipShape(UnevenRoundedRectangle(topLeadingRadius:16,topTrailingRadius:16))
         }
     }
+    private func handoffBar(_ h:Handoff)->some View {
+        VStack(alignment:.leading,spacing:0){
+            Button {
+                withAnimation(animation){ expandHandoff.toggle() }
+            } label:{
+                VStack(alignment:.leading,spacing:6){
+                    HStack(spacing:6){
+                        Image(systemName:"moon.stars.fill").foregroundStyle(blue)
+                        Text(h.later>0 ? "建议明天看 \(h.later) 件":"暂无建议留到明天的事")
+                            .fontWeight(.semibold).foregroundStyle(ink)
+                        Spacer(minLength:2)
+                        if h.verify>0 {
+                            Text("\(h.verify) 待核实").foregroundStyle(amber)
+                        } else if active>0 && h.decisions>0 {
+                            Text("\(active) 进行中")
+                        }
+                        Image(systemName:expandHandoff ? "chevron.up":"chevron.down").font(.system(size:10,weight:.semibold))
+                    }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.82)
+                    if !expandHandoff && h.later>0 && !tray.hidden {
+                        Text(h.preview).lineLimit(1).truncationMode(.tail)
+                    }
+                }.foregroundStyle(soft).padding(.horizontal,12).padding(.vertical,9)
+            }.help("展开查看每件事的预计用时和建议依据")
+            if expandHandoff {
+                Divider().padding(.horizontal,12)
+                VStack(alignment:.leading,spacing:10) {
+                    Text("只估你读完和答复的时间。已收起、稍后提醒的决定也算在内。")
+                        .font(.system(size:11.5)).foregroundStyle(soft).fixedSize(horizontal:false,vertical:true)
+                    if tray.hidden {
+                        Button("显示任务与估时依据"){tray.privacy()}.foregroundStyle(blue)
+                    } else {
+                        ForEach(["now","later","check"],id:\.self){bucket in
+                            let rows=h.rows.filter{$0.bucket==bucket}
+                            if !rows.isEmpty {
+                                handoffGroup(rows,bucket)
+                            }
+                        }
+                    }
+                    Button("去工作台查看详情 ↗"){tray.open("handoff")}.foregroundStyle(blue)
+                }.padding(12)
+            }
+        }.font(.system(size:12.5)).background(tile,in:RoundedRectangle(cornerRadius:13))
+         .padding(.horizontal,14).padding(.bottom,9)
+    }
+    private func handoffGroup(_ rows:[HandoffRow],_ bucket:String)->some View {
+        VStack(alignment:.leading,spacing:7){
+            Text(bucket=="now" ? "先看这些":bucket=="later" ? "建议明天看":"待核实 · 未计入用时")
+                .foregroundStyle(bucket=="now" ? mint:bucket=="later" ? blue:amber).fontWeight(.semibold)
+            ForEach(rows.indices,id:\.self){i in
+                let row=rows[i]
+                VStack(alignment:.leading,spacing:3) {
+                    HStack(alignment:.firstTextBaseline,spacing:4){
+                        Text(row.title).lineLimit(2).foregroundStyle(ink)
+                        Spacer(minLength:2)
+                        if row.kind=="decision" {
+                            Text(row.estimate).monospacedDigit().fixedSize().foregroundStyle(mint)
+                        }
+                    }
+                    let end=(d?.attention.unresolved ?? []).first(where:{$0.rev==row.rev})?.expiresAt
+                    Text(row.app+" · "+(end.map{timeText($0)+" 前确认 · "} ?? "")+row.reason.replacingOccurrences(of:"限时 · ",with:"")).font(.system(size:11.5)).foregroundStyle(soft)
+                }.fixedSize(horizontal:false,vertical:true)
+            }
+        }
+    }
     private var offline:some View {
         HStack {Text(tray.problem.isEmpty ? "读数已过期":tray.problem).foregroundStyle(soft)
             Spacer();Button("重新检查"){tray.retry(manual:true)}.disabled(tray.loading)
@@ -236,6 +311,9 @@ struct Canopy:View {
             if tray.hidden {
                 Button("显示问题与选项"){tray.privacy()}.padding(.vertical,5)
             }else{
+                if !tray.focus, let item=d?.handoff(at:tray.now)?.rows.first(where:{$0.rev==r.rev && $0.kind=="decision"}) {
+                    Text(item.reason+" · "+item.estimate).font(.system(size:11.5,weight:.medium)).foregroundStyle(mint).lineLimit(2)
+                }
                 if let end=r.expiresAt {Text(timeText(end)+" 前确认").font(.system(size:12)).foregroundStyle(amber)}
                 Text(r.title).font(.system(size:15.5,weight:.semibold)).lineLimit(fullProposal ? nil:2)
                 if let job,job.waiting {

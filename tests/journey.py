@@ -17,6 +17,7 @@ from unittest.mock import patch
 import zipfile
 
 REPO=Path(__file__).resolve().parents[1]
+RC1='d17323c889f47ee4a09c7b4b19b64dbe0d5dac5f'
 OLD='0556ff0036256866116650630bbc7e933e9228eb'
 V18='418020ef15d791a6e99b4bcc0e6883a9961e8017'
 STATE='.yuliang-workshop.json'
@@ -212,6 +213,18 @@ def main(home):
     # Freeze a consistent temporary export, even when the release is being prepared.
     (root/PAGE).unlink(missing_ok=True)
     run(root,'scripts/studio.py','--out',PAGE,'--linked-art')
+    old=home/'交班体验'
+    begin(original(home,RC1),old)
+    edit(old,'--minutes','25','--hide-quota')
+    before=tree(old)
+    new=home/'交班体验-v4'
+    assert str(new) in begin(root,old)
+    assert tree(old)==before and (new/STATE).read_bytes()==(old/STATE).read_bytes()
+    expected=(root/'scripts/attention.py').read_bytes().replace(b'focus=now+2700,since=now',b'focus=now+1500,since=now')
+    assert b'focus=now+1500,since=now' in expected
+    assert (new/'scripts/attention.py').read_bytes()==expected
+    assert str(new) in begin(root,old) and not (home/'交班体验-v4-v4').exists()
+    print('PASS generation 3 → 4 preserves personal settings and previous folder')
     test_hosts(home,root)
     test_handoff(home,root)
     test_upgrade(home,root,original(home,V18),original(home,OLD))
