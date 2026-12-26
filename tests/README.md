@@ -22,7 +22,7 @@ node tests/meeting.cjs
 node tests/release.cjs
 ```
 
-- journey.py 需要本仓库包含 0556ff0 和 418020e 历史。支持从旧的个人副本恢复设置、撤回记录与说明，对手改文件检查保留行为。
+- journey.py 需要本仓库包含 0556ff0、418020e、d17323c 和 2caf6b5 历史。支持从旧的个人副本恢复设置、撤回记录与说明，对手改文件检查保留行为。
 - scope.py 会在真实读取函数设置测试替身，核对单来源、禁用、恢复、冲突、无效参数、旧服务和历史会议。test_panel_lifecycle.py 用合成时钟与本机 HTTP 请求核对过期。
 - handoff.cjs 可选传入完整解压后的「先点这里.html」路径。release.cjs 可选传入完整解压后的 ai-attention 文件夹，测试临时个人副本与模拟 WorkBuddy 索引。QA_SHOTS 可指定已存在的截图输出目录。
 - macOS 在本机额外运行 `python3 -I -B ai-attention/macos/test.py --loopback`。仅临时目录装包，不打开用户的菜单栏，不改登录项。Windows 原生托盘仍需在相应系统上编译和实测。

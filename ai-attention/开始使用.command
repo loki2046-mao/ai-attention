@@ -66,11 +66,19 @@ else
     receipt="$scratch/web"
     run_start --no-open --no-build --project-file "$receipt" || { fallback; stop_here 2; }
 fi
+# Only permit the exact project or a strictly increasing chain of sibling
+# upgrades. Match the literal base before removing any version-like suffix.
+valid_project_path() {
+    local candidate="$1" base="${project:A}" suffix
+    for suffix in -v5 -v4 -v3 -v2 -console; do
+        [[ "$candidate" != "$base" ]] || return 0
+        candidate="${candidate%"$suffix"}"
+    done
+    [[ "$candidate" == "$base" ]]
+}
 if [[ ! -f "$receipt" || -L "$receipt" ]] || ! IFS= read -r resolved < "$receipt" ||
+   ! valid_project_path "$resolved" ||
    [[ "$resolved" != /* || "${resolved:A}" != "$resolved" ||
-      ( "$resolved" != "${project:A}" && "$resolved" != "${project:A}-console" && "$resolved" != "${project:A}-v2" && "$resolved" != "${project:A}-console-v2" &&
-        "$resolved" != "${project:A}-v3" && "$resolved" != "${project:A}-v2-v3" &&
-        "$resolved" != "${project:A}-console-v3" && "$resolved" != "${project:A}-console-v2-v3" ) ||
       ! -f "$resolved/.yuliang-workshop.json" || ! -f "$resolved/scripts/start.py" ||
       ! -f "$resolved/assets/index.html" ]]; then
     print -r -- '无法确认本次生成的个人项目。已跳过本机接入和安装。'

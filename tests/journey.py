@@ -17,6 +17,7 @@ from unittest.mock import patch
 import zipfile
 
 REPO=Path(__file__).resolve().parents[1]
+RC2='2caf6b512b340e32c7a60d4836513897bf5dfd28'
 RC1='d17323c889f47ee4a09c7b4b19b64dbe0d5dac5f'
 OLD='0556ff0036256866116650630bbc7e933e9228eb'
 V18='418020ef15d791a6e99b4bcc0e6883a9961e8017'
@@ -143,7 +144,27 @@ def test_upgrade(home,root,v18,old):
                       capture_output=True,encoding='utf8',stdin=sp.DEVNULL,timeout=30)
         assert result.returncode==2 and '自动运行仅准备示例' in result.stdout,(result.stdout,result.stderr)
         assert (home/'Mac 升级-v3'/PAGE).is_file()
-        print('PASS macOS .command receipt and personal offline fallback without compiler')
+        # rc.1 → rc.2 → release, including a user-supplied name that ends in -v4.
+        source=home/'个人 测试-v4'
+        begin(home/RC1/'ai-attention',source)
+        begin(original(home,RC2),source)
+        mid=home/(source.name+'-v4')
+        edit(mid,'--name','已保存','--minutes','33')
+        before=tree(mid)
+        final=home/(mid.name+'-v5')
+        for entry in (source,mid,final):
+            result=sp.run(['/bin/zsh','-f','开始使用.command','--project',str(entry)],cwd=sandbox,
+                          capture_output=True,encoding='utf8',stdin=sp.DEVNULL,timeout=30)
+            assert result.returncode==2 and '自动运行仅准备示例' in result.stdout,(result.stdout,result.stderr)
+            assert (final/STATE).read_bytes()==(mid/STATE).read_bytes() and tree(mid)==before
+        command=(root/'开始使用.command').read_text()
+        check=command[command.index('valid_project_path() {'):command.index('if [[ ! -f "$receipt"')]
+        script='project="$1"\n'+check+'\nvalid_project_path "$2"'
+        for suffix in ('','-v4','-console-v2-v3-v4-v5','-v3-v5','-v2-v4'):
+            assert not sp.run(['/bin/zsh','-f','-c',script,'zsh',str(source),str(source)+suffix]).returncode
+        for suffix in ('-v4-v3','-v5-v5','-console-console','-v0','-v6','-other','/child'):
+            assert sp.run(['/bin/zsh','-f','-c',script,'zsh',str(source),str(source)+suffix]).returncode==1
+        print('PASS macOS .command receipt, rc.1 → rc.2 → release, rejected invalid sibling paths')
 
 
 def test_handoff(home,root):
