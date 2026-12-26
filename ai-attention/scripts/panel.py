@@ -3,6 +3,7 @@ if __name__=='__main__':
     from pathlib import Path
     sys.path.insert(0,str(Path(__file__).resolve().parent))
 import seats
+import collect,hashlib
 import attention
 import meeting
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -68,7 +69,44 @@ def jump(app,key):
     return '已打开应用，请在侧栏选择对话'
 
 IDLE_SECONDS = 180
-HEALTH = {'ok': True, 'build': 'panda-1'}
+def runtime_files():
+    root=Path(__file__).resolve().parent
+    files=['attention.py','collect.py','discover.py','extra.py','local_quota.py',
+           'meeting.py','meeting_vision.py','panel.py','quotas.py','seats.py','sidebar.swift',
+           'usage.py','zquota.py','../assets/index.html','../assets/office.png']
+    if os.name=='nt':files.append('winhost.py')
+    return [root/name for name in files]
+
+
+def fingerprint():
+    return [(s.st_ino,s.st_mtime_ns,s.st_size) for s in (p.stat() for p in runtime_files())]
+
+
+def build_id():
+    digest=hashlib.sha256()
+    for p in runtime_files():
+        digest.update(hashlib.sha256(p.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+FILES=fingerprint()
+BUILD=build_id()
+def identity(url):
+    return hashlib.sha256((BUILD+'|'+url).encode()).hexdigest()
+
+
+def check_owner(url):
+    try:return (HOME/'.ai-attention/panel.build').read_text(encoding='ascii')==identity(url)
+    except (ValueError,OSError):return False
+
+
+def meeting_state(only):
+    return dict(running=False,paused=False,unavailable=True) if only else meeting.current()
+
+
+def meeting_list(only):
+    return [] if only else meeting.history()
+
 
 
 def quota_summary(disabled, usage, refresh=False):
@@ -97,6 +135,7 @@ class PanelServer(ThreadingHTTPServer):
     request_queue_size = 64
 
     def __init__(self, handler):
+        self.only=collect.only_source()
         super().__init__(('127.0.0.1', 0), handler)
         self.timeout = min(3, IDLE_SECONDS)
         self.last = time.monotonic()
@@ -107,6 +146,18 @@ class PanelServer(ThreadingHTTPServer):
         self.sources = Lock()  # snapshot, its TARGETS map, settings and cache
         self.ledger = Lock()   # attention.sync and action are read-modify-write
         self.tasks = Lock()    # seats.jobs is shared by all request threads
+
+    def available(self):
+        # Changed workshop settings invalidate the served HTML and controller.
+        # Keep access to in-flight work, but polling an obsolete copy cannot
+        # keep an idle owner alive forever. Never collect on a scope mismatch.
+        try:
+            if collect.only_source()!=self.only:return False
+            if FILES==fingerprint() or BUILD==build_id():return True
+        except collect.InvalidSources:return False
+        except OSError:pass
+        with self.tasks:
+            return seats.live() or (not self.only and meeting.active)
 
     def touch(self):
         with self.lifecycle:
@@ -120,18 +171,19 @@ class PanelServer(ThreadingHTTPServer):
             if time.monotonic() - self.last < IDLE_SECONDS:
                 return False
             with self.tasks:
-                self.closing = not seats.live() and not meeting.current()['running']
+                self.closing = not seats.live() and not meeting_state(self.only)['running']
             return self.closing
 
     def data_view(self):
         # One collection per cache window. A slow sidebar must not block
         # task controls, focus changes, the initial page or the health check.
         with self.sources:
+            if collect.only_source()!=self.only:raise collect.InvalidSources
             if time.monotonic() - self.cached >= 8:
                 snap = snapshot()
                 codex = snap['sources'].get('Codex')
                 snap['usage'] = usage_summary() if codex and codex != '已关闭' else {}
-                off={app for app,mode in snap.get('modes',{}).items() if mode=='off'}
+                off=preferences()[0]
                 off.update(k for k,v in snap['sources'].items() if v=='已关闭')
                 snap['quotas']=quota_summary(off,snap['usage'],refresh=True)
                 snap['launch'] = [] if os.name=='nt' else [a for a in snap['visible'] if a in APPS]
@@ -141,13 +193,15 @@ class PanelServer(ThreadingHTTPServer):
                 self.data = json.dumps(snap, ensure_ascii=False).encode()
                 self.cached = time.monotonic()
             view = json.loads(self.data)
-            m = meeting.current()
+            m = meeting_state(self.only)
+            history = meeting_list(self.only)
             with self.tasks:
                 managed = seats.view()
             with self.ledger:
-                view['attention'] = attention.sync(view, m, managed)
+                view['attention'] = attention.sync(view, m, managed, history=history)
         view['managedBusy'] = sum(j['state'] in ('starting','running','stopping') for j in managed)
         view['managed'] = [{k:j[k] for k in ('id','app','title','state','at','rev')} for j in managed]
+        view['meetingRunning'] = bool(m.get('running'))
         view['paused'] = m['paused']
         view['meetingStage'] = m.get('stage','') if m.get('running') else ''
         return view
@@ -172,13 +226,7 @@ class PanelServer(ThreadingHTTPServer):
             else:
                 valid = set(snap['sources'])
                 if not all(k in valid and v in ('auto','pin','off') for k,v in req.items()):raise ValueError
-                disabled, pinned = preferences()
-                updated = {**dict.fromkeys(disabled,'off'),**dict.fromkeys(pinned,'pin'),**req}
-                folder = HOME/'.ai-attention'
-                folder.mkdir(exist_ok=True,mode=0o700)
-                tmp = folder/(secrets.token_hex(12)+'.tmp')
-                tmp.write_text(json.dumps({k:v for k,v in updated.items() if v!='auto'}))
-                tmp.replace(folder/'disabled.json')
+                collect.save_policy(changes=req)
                 self.cached = -100
             return 204, b''
 
@@ -242,9 +290,12 @@ def main(registry=None):
                 if len(body) != size:raise ValueError
                 req = json.loads(body)
                 if not isinstance(req,dict):raise ValueError
+                if not server.available():return self.respond(409,b'{"error":"check_settings"}')
                 if not server.touch():
                     self.send_error(503)
                     return
+                if collect.only_source()!=server.only:raise ValueError
+                if server.only and (route=='/round' or req.get('cmd') in ('pause','resume','resolve','reopen')):raise ValueError
                 code, data = 204, b''
                 if route == '/limits':
                     if req!={'app':'Gemini'} or 'Gemini' in preferences()[0]:raise ValueError
@@ -277,19 +328,39 @@ def main(registry=None):
             self.respond(code,data,'text/plain')
 
         def do_GET(self):
-            if self.headers.get('Host')!=host or self.path not in (token,token+'/health',token+'/data',token+'/looks',token+'/office.png',token+'/round',token+'/seats'):
+            archive=re.fullmatch(re.escape(token)+r'/history/([a-zA-Z0-9_-]{1,64})',self.path)
+            if self.headers.get('Host')!=host or (not archive and self.path not in (token,token+'/health',token+'/data',token+'/looks',token+'/office.png',token+'/round',token+'/seats',token+'/history')):
                 self.send_error(404)
                 return
-            if not server.touch():
+            if not server.available():
+                # A workshop update can coincide with the last reply. The old
+                # open tab may save its result until idle exit, never on a
+                # scope change. No writes, new reads, dispatch or lease renewal.
+                if self.path==token+'/seats':
+                    try:
+                        if collect.only_source()==server.only:
+                            with server.tasks:jobs=seats.view()
+                            if jobs and all(j['state'] in seats.finished for j in jobs):
+                                return self.respond(203,json.dumps(jobs).encode())
+                    except collect.InvalidSources:pass
+                return self.respond(409,b'{"error":"check_settings"}')
+            if self.path!=token+'/health' and not server.touch():
                 self.send_error(503)
                 return
             try:
+                if collect.only_source()!=server.only:raise collect.InvalidSources
                 if self.path==token+'/health':
-                    result = HEALTH
+                    result = {'ok':not server.closing,'build':BUILD,'only':server.only}
+                elif archive:
+                    if server.only:return self.send_error(403)
+                    try:result=meeting.detail(archive[1])
+                    except (OSError,ValueError):return self.send_error(404)
+                elif self.path==token+'/history':
+                    result=meeting_list(server.only)
                 elif self.path==token+'/seats':
                     with server.tasks:result=seats.view()
                 elif self.path==token+'/round':
-                    result=meeting.current()
+                    result=meeting_state(server.only)
                     result['decision']=attention.decision_field(result)
                 elif self.path==token+'/office.png':
                     return self.respond(200,(assets/'office.png').read_bytes(),'image/png')
@@ -300,6 +371,8 @@ def main(registry=None):
                 else:
                     result=server.data_view()
                 data=json.dumps(result,ensure_ascii=False).encode()
+            except collect.InvalidSources:
+                return self.respond(409,b'{"error":"invalid_sources"}')
             except (ValueError,OSError,TypeError,KeyError,AttributeError,RecursionError):
                 self.send_error(500)
                 return
@@ -309,6 +382,10 @@ def main(registry=None):
         host='127.0.0.1:'+str(server.server_port)
         url='http://'+host+token
         if registry:
+            path=HOME/'.ai-attention/panel.build'
+            tmp=path.with_name(secrets.token_hex(12)+'.tmp')
+            with tmp.open('x',encoding='ascii') as f:f.write(identity(url))
+            tmp.replace(path)
             registry.seek(0)
             registry.truncate()
             registry.write(url.encode())
@@ -325,13 +402,9 @@ def ready(url):
         try:
             con.request('GET',addr.path+'/health')
             resp = con.getresponse()
-            # Older panels have no /health. Their root URL must still be live.
-            if resp.status == 404:
-                con.close()
-                con.request('GET',addr.path)
-                resp = con.getresponse()
-                return resp.status == 200 and resp.getheader('Content-Type','').startswith('text/html')
-            return resp.status == 200 and json.loads(resp.read(256)).get('ok') is True
+            if resp.status!=200:return False
+            info=json.loads(resp.read(512))
+            return info.get('ok') is True and info.get('build')==BUILD and info.get('only')==collect.only_source()
         finally:con.close()
     except (ValueError,AttributeError,HTTPException,OSError):
         return False
@@ -353,41 +426,63 @@ def show_status(url=None):
         finally:con.close()
     else:
         view=snapshot()
-        view['attention']=attention.sync(view,meeting.current(),persist=False)
+        only=view.get('only')
+        view['attention']=attention.sync(view,meeting_state(only),persist=False,history=meeting_list(only))
     entries=view['items']
     q=view['attention']['queue']
+    unresolved=view['attention'].get('unresolved',q)
     now=time.time()
     active=[x for x in q if x['until']<=now]
     print(json.dumps(dict(panel='已连接' if url else '未运行，仅读取本机来源',
-        clients={k:view['sources'].get(k,'当前服务未提供来源状态') for k in
+        only=view.get('only'),
+        unresolved=Counter(r['kind'] for r in unresolved),
+        silenced=sum(bool(r.get('seen')) for r in unresolved),
+        clients={k:view['sources'].get(k,'未接入' if view.get('only') else '当前服务未提供来源状态') for k in
                  ('Cola','Codex','Antigravity','WorkBuddy')},
         coverage={k:v for k,v in view['sources'].items() if
             (k in ('Cola','Codex','Antigravity','WorkBuddy') and v=='未发现') or
             any(mark in v for mark in ('过期','不可读','未获','未检测到应用','仅可见侧栏','已关闭','未发现名单','暂无可读记录','近 24h 无记录','近 24h 无可见记录'))},
-        workbuddy=view['sources'].get('WorkBuddy','当前服务未提供来源状态'),
+        workbuddy=view['sources'].get('WorkBuddy','未接入' if view.get('only') else '当前服务未提供来源状态'),
         at=view['at'],sources={k:view['sources'][k] for k in view['visible']},
         counts={k:Counter(r['state'] for r in entries if r['app']==k) for k in view['visible']},
         tasks={k:Counter(j['state'] for j in view.get('managed',[]) if j['app']==k)
                for k in ('Codex','Antigravity')},
-        decisions=Counter(r['app'] for r in active if r['kind']=='decision'),
-        issues=Counter(r['app'] for r in active if r['kind']=='stop'),
+        reminders=Counter(r['app'] for r in active if r['kind']=='decision'),
+        decisions=Counter(r['app'] for r in unresolved if r['kind']=='decision'),
+        issues=Counter(r['app'] for r in unresolved if r['kind']=='stop'),
         unverified=sum(bool(x.get('candidate')) for x in entries),later=len(q)-len(active)),ensure_ascii=False))
 
 def launch():
     # The menu and the Skill must see the same in-memory tasks. Only trust
     # a locked owner-only file and a strictly local URL, never a stale port.
-    if '--quotas' in sys.argv:
+    import argparse
+    parser=argparse.ArgumentParser(allow_abbrev=False)
+    mode=parser.add_mutually_exclusive_group()
+    for name in ('--status','--usage','--quotas'):
+        mode.add_argument(name,action='store_true')
+    parser.add_argument('--connected',action='store_true')
+    parser.add_argument('--shared',action='store_true')
+    parser.add_argument('--tray',action='store_true')
+    parser.add_argument('--no-open',action='store_true')
+    scope=parser.add_mutually_exclusive_group()
+    scope.add_argument('--only',choices=collect.SINGLE)
+    scope.add_argument('--restore-sources',action='store_true')
+    args=parser.parse_args()
+    status=args.status
+    if args.connected and not status:parser.error('--connected 仅可用于 --status。')
+    if (status or args.quotas or args.usage) and (args.only or args.restore_sources):
+        parser.error('只读查询不能更改来源。请从个人副本确认接入范围，再单独查询。')
+    if args.quotas or args.usage:
         off=preferences()[0]
-        print(json.dumps(quota_summary(off,{} if 'Codex' in off else usage_summary()),ensure_ascii=False))
+        result={} if 'Codex' in off else usage_summary()
+        print(json.dumps(quota_summary(off,result) if args.quotas else result,ensure_ascii=False))
         return
-    if '--usage' in sys.argv:
-        result = {} if 'Codex' in preferences()[0] else usage_summary()
-        print(json.dumps(result, ensure_ascii=False))
-        return
-    status='--status' in sys.argv
-    if not status and '--shared' not in sys.argv:return main()
+    collect.source_policy()
     directory=HOME/'.ai-attention'
-    if status and not (directory/'panel.lock').exists():return show_status()
+    def offline():
+        if args.connected:raise SystemExit('本机面板未连接，未重新采集。')
+        return show_status()
+    if status and not (directory/'panel.lock').exists():return offline()
     directory.mkdir(mode=0o700,exist_ok=True)
     flags=os.O_RDONLY if status else os.O_CREAT|os.O_RDWR
     if os.name=='nt':
@@ -410,10 +505,16 @@ def launch():
                     time.sleep(.1)
                     continue
                 url=raw.decode()
-                if status:return show_status(url)
+                if not check_owner(url):
+                    print('SERVICE_MISMATCH',flush=True)
+                    raise SystemExit('已有工作台版本或个人设置不同，请先完成原任务，退出旧菜单栏和网页，等空闲约 3 分钟后重试。')
+                if (args.only and (args.only!=collect.only_source() or args.only in preferences()[0])) or args.restore_sources:
+                    print('SCOPE_CONFLICT',flush=True)
+                    raise SystemExit('读取范围不同。请先完成原任务，退出旧菜单栏和网页，等空闲约 3 分钟后重试。')
                 if not ready(url):
                     time.sleep(.1)
                     continue
+                if status:return show_status(url)
                 print(url,flush=True)
                 if '--no-open' not in sys.argv:open_panel(url)
                 if '--tray' in sys.argv:raise SystemExit(20)
@@ -421,11 +522,16 @@ def launch():
             else:
                 if status:
                     if os.name!='nt':fcntl.flock(fd,fcntl.LOCK_UN)
-                    return show_status()
+                    return offline()
+                if args.only or args.restore_sources:
+                    collect.save_policy(only=args.only,restore=args.restore_sources)
                 try:return main(registry)
                 finally:registry.truncate(0)
         raise SystemExit('已有余量面板暂未响应，未另开服务。')
 
 if __name__=='__main__':
     try:launch()
+    except collect.InvalidSources as exc:
+        print('INVALID_SOURCES',flush=True)
+        raise SystemExit(str(exc) or '请检查来源设置。')
     except KeyboardInterrupt:pass

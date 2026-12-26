@@ -63,6 +63,7 @@ final class Tray: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observable
     @Published var confirm:String?
     @Published var refresh=false
     var url: URL?, pending:String?, process:Process?
+    var suspended=false
     var loading=false,launching=false,needsRefresh=false,failures=0
     var retryTimer: Timer?, noticeTimer: Timer?, clock:Timer?
     var generation=0
@@ -79,9 +80,10 @@ final class Tray: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observable
     func badge(){
         guard let b=item.button else{return}
         let n=board?.alarms(now).count ?? 0
+        let allDecisions=board?.attention.unresolved?.filter{$0.kind=="decision"}.count ?? n
         let status = !fresh ? (problem.isEmpty ? "读数待更新":problem) : focus ? "专注中" :
-            "\(board?.active.count ?? 0) 运行 · \(n) 待决定"
-        b.image=Brand.badge(22,waiting:fresh && n>0,quiet:fresh && focus)
+            "\(board?.active.count ?? 0) 运行 · \(allDecisions) 待决定"
+        b.image=Brand.badge(22,waiting:fresh && !focus && n>0,quiet:fresh && focus)
         b.toolTip=Brand.name+" · "+status
         b.setAccessibilityLabel(Brand.name)
         b.setAccessibilityValue(status)
@@ -139,10 +141,12 @@ final class Tray: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observable
         retryTimer?.invalidate()
         retryTimer=Timer.scheduledTimer(withTimeInterval:seconds,repeats:false){[weak self] _ in self?.retry()}
     }
-    func failed(_ msg:String) {
+    func failed(_ msg:String, retry:Bool=true) {
+        if !retry{suspended=true;generation+=1;board=nil;jobs=[];expanded=nil;retryTimer?.invalidate();needsRefresh=false}
         loading=false;refresh=false;failures+=1;pending=nil;confirm=nil;problem=msg
         url=nil
         badge()
+        guard retry else{return}
         schedule([2.0,5.0,15.0,30.0][min(failures-1,3)])
     }
     func connect() {
@@ -169,20 +173,25 @@ final class Tray: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observable
                 self.launching = false
                 guard str.range(of: #"^http://127\.0\.0\.1:[1-9][0-9]{0,4}/[A-Za-z0-9_-]{32}$"#, options:.regularExpression) != nil,
                       let address = URL(string:str), let port = address.port, port <= 65535 else {
-                    self.failed(str == "NEEDS_PYTHON" ? "需要 Python 3.10 或更新版本" : "本机面板暂无响应"); return
+                    let reasons=["NEEDS_PYTHON":"需要 Python 3.10 或更新版本",
+                                   "INVALID_SOURCES":"来源设置无法读取，请先修复",
+                                   "SERVICE_MISMATCH":"旧工作台仍在运行，请完成任务后退出旧版"]
+                    self.failed(reasons[str] ?? "本机面板暂无响应",retry:reasons[str]==nil); return
                 }
                 self.url = address
                 self.poll()
             }
         }
     }
-    func retry() {
+    func retry(manual:Bool=false) {
+        if manual{suspended=false}
+        guard !suspended else{return}
         guard !loading && !launching else{needsRefresh=true;return}
         retryTimer?.invalidate()
         if url==nil {connect()} else {poll()}
     }
     func open(_ section:String) {
-        pending=section;retry()
+        pending=hidden ? "private-"+section:section;retry(manual:true)
     }
     func poll() {
         guard let u=url,!loading else{return}
@@ -190,6 +199,9 @@ final class Tray: NSObject, NSApplicationDelegate, NSPopoverDelegate, Observable
         session.dataTask(with:u.appendingPathComponent("data")){ data,r,_ in
             let snapshot=data.flatMap{try? JSONDecoder().decode(Board.self,from:$0)}
             DispatchQueue.main.async {
+                if (r as? HTTPURLResponse)?.statusCode==409 {
+                    self.failed("工作台或读取范围已变，请检查设置后重开",retry:false);return
+                }
                 guard let d=snapshot,(r as? HTTPURLResponse)?.statusCode==200 else {self.failed("暂时无法刷新");return}
                 self.loading=false;self.refresh=false;self.failures=0
                 self.problem="";self.now=Date().timeIntervalSince1970

@@ -111,6 +111,17 @@ body.dim .field{background:#81ab9a}body.dim #land{filter:hue-rotate(36deg) satur
 #room [hidden]{display:none!important}
 #room .roomTop{position:sticky;top:0;background:#fffdf6;z-index:3;display:flex;align-items:center;gap:18px;padding:17px 0 12px;border-bottom:1px solid #dfdace}
 #room .roomTop h2{margin:0 auto 0 0;font-size:18px}
+#room .roomTop{flex-wrap:wrap}
+#room:is([data-history],[data-private],[data-disabled]) :is(#composer,#minutes,#switchRoom),
+#room[data-history] :is(#roundError,#roomHint){display:none!important}
+#roomHint,#archive{font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+#archive .archiveRow{margin:7px 0;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;width:100%;padding:12px 14px;border:1px solid #c4c8d1;border-radius:14px;white-space:normal;font-size:14px}
+#archive .archiveRow:hover{background:#e7f0fe;color:#213653}
+#archive .archiveRow b{font-size:13px}
+#archive details{border-top:1px solid #c4c8d1;padding:10px 0}
+#archive summary{cursor:pointer;font-weight:700}
+#archive p{white-space:pre-wrap}
+#archive .archiveDecision{border-left:4px solid #548d81;padding:8px 14px;font-weight:700}
 #switchRoom{padding:6px 14px;background:#ffe480;border:1.5px solid;border-radius:20px}
 #leave{font-size:14px}
 #minutes .brief{background:#e3efda;border:1px solid #b5cba4;padding:18px 20px;margin:16px 0;border-radius:18px}
@@ -364,6 +375,33 @@ body[data-custom-accent] #desk #focusTime:hover{box-shadow:0 2px var(--ink);tran
 body[data-custom-accent] #desk #focusTime:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 #usageFromSettings{margin:14px 0 0;text-decoration:underline;text-underline-offset:4px}
 #usageButton[hidden],#usageFromSettings[hidden]{display:none!important}
+/* Only explicit checks reveal details during focus. */
+#gate{background:#f4f8ff;scroll-margin:12px}
+#gate summary{gap:14px;line-height:1.45}
+#gate[open]>summary{padding-bottom:11px;border-bottom:1px solid #c7d2e0}
+#gate p,#coverage{font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+#handoffRows{max-height:44vh;overflow:auto}
+#handoffRows .event{padding:14px 1px;border-color:#d3dde9}
+#handoffRows p,#gate #load{margin:6px 0 10px}#gate #coverage{margin:8px 0}#budget input{font-size:16px}
+#handoffRows small,#coverage{display:block;color:#465466}
+#handoffRows button,#review,#budget input,#budget button{border:1.5px solid #273647;padding:5px 11px;border-radius:12px;background:#fff}
+#handoffRows .eventActions button:first-child,#review{background:#26374a;color:white}
+#review{margin:8px 0;box-shadow:none}
+#budget{margin:14px 0 1px;border-top:1px solid #ccd6df;padding-top:12px}
+#budget summary{font-weight:600;font-size:14px}
+#budget .bar{gap:12px;flex-wrap:wrap;justify-content:start}
+#budget label{font-size:14px;border:0}
+#budget input{width:76px;font:inherit}
+#budget output{display:block;font-weight:650}
+#scopeNotice:not(:empty){padding:7px 12px;background:#d6eee9;border-radius:11px;margin-bottom:12px;font-size:14px}
+#focusNote{display:grid;align-content:center;text-align:center;padding:24px;gap:14px;background:#f3f2ff;border:var(--line);border-radius:24px;box-shadow:0 4px var(--ink)}
+#focusNote strong{font-size:clamp(22px,2.3vw,32px);letter-spacing:-1px}
+#focusNote svg{margin:auto;width:118px}
+#focusNote button{justify-self:center}
+#focusNote[hidden],#inbox[hidden],#counts[hidden],#meet[hidden],#pauseTeam[hidden],#sessionButton[hidden],#review[hidden],#createTask[hidden]{display:none!important}
+body.focusing .pet *,body.focusing #land *{animation:none!important}
+@media(max-width:610px){#gate{padding:12px 14px}#gate summary{font-size:15px}#budget .bar{gap:0 12px}#budget label{padding:5px 0}#gate .event>div:first-child{min-width:min(185px,100%)}#focusNote{gap:8px}#focusNote svg{width:78px}}
+@media(prefers-reduced-motion:reduce){.pet *,#land *{animation:none!important}}
 </style>
 <main style="--practice:#087C6A">
 <style>
@@ -383,6 +421,10 @@ body[data-custom-accent] #desk #focusTime:focus-visible{outline:2px solid var(--
 #studioDraft .draftChoices button:hover{background:#fff9}
 #studioDraft .draftChoices button[aria-pressed=true]{background:white;color:#132f4c;box-shadow:0 1px 3px #154a7733}
 #studioDraft .draftChoices button[aria-pressed=true]:before{content:'';display:inline-block;width:7px;height:7px;background:#087c6a;border-radius:50%;vertical-align:2px;margin-right:5px}
+#draftConnect{margin-top:10px;padding:10px 12px;border:1px solid #a9cadb;border-radius:12px;background:white;font-size:13px}
+#draftConnect label{display:flex;gap:8px;align-items:center;margin:0;padding:0;border:0;color:#153751}
+#draftConnect select{background:#f1f8ff;color:#153751;padding:6px;border:1px solid #92acbf;border-radius:8px;font:inherit;max-width:100%}
+#draftConnect input{flex:none}#draftConnect p{color:#354e63}
 #studioDraft #draftGuide{font-size:13px;color:#294b66;overflow-wrap:anywhere}
 #studioDraft .draftActions{margin-top:6px}
 #studioDraft .draftSide{min-width:0}
@@ -417,16 +459,15 @@ dialog[open]::before{content:"离线示例 · 仅在当前页面试用";display:
 </style>
 <section id="offlineGuide" aria-label="离线工作台说明"><div>
 <b>离线工作台 · 示例数据</b><span>不读会话，不调用模型。刷新页面后还原。</span>
-<button id="studioSolo" type="button" aria-pressed="false">只看一个 AI</button>
+<button id="studioSolo" title="仅筛选示例中的 Codex，不改变真实来源" type="button" aria-pressed="false">只看一个 AI</button>
 <button id="studioMine" type="button" aria-controls="studioDraft" aria-expanded="false">改成我的</button>
 <details><summary>怎么用自己的任务？</summary>
-<p>这是可点的示例。要接入自己的任务，在能执行本机命令的助手里按需说下面一句。</p>
-<p class="cue">用 ai-attention 打开我电脑上的真实工作台，先告诉我能读到哪些状态，不要发起任务或会议。</p>
-<p class="cue">请识别本机系统，Mac 用菜单栏，Windows 用系统托盘。先检查条件，不要开启登录启动。</p>
-<p>工作台需要本机运行服务。真实会议还需要可用的模型、订阅和额度，请先核实费用。示例页没有安装或启用这些功能。</p>
+<p>「只看一个 AI」用 Codex 举例。点「改成我的」选帮你搭工作台的工具，先试「开始使用」。装好技能或保存设置后，仍然看到的是示例。</p>
+<p>想看自己的任务，再选「只接一个 AI」指定读取来源。比如请 WorkBuddy 搭面板，只接 Codex。助手须能在这台电脑上运行命令。</p>
+<p>单来源模式会保留到你主动恢复，期间不能开会。真实会议需要额外的模型、订阅和额度，另行确认后再发起。</p>
 </details></div>
 <section id="studioDraft" aria-label="试搭个人工作台" hidden>
-<div class="draftRow"><b>你在哪儿用余量？</b>
+<div class="draftRow"><b>找哪个工具帮你搭？</b>
 <div class="draftChoices" id="draftHosts" role="group" aria-label="选择工具">
 <button type="button" data-host="cola" aria-pressed="true">Cola</button>
 <button type="button" data-host="codex" aria-pressed="false">Codex</button>
@@ -453,7 +494,19 @@ dialog[open]::before{content:"离线示例 · 仅在当前页面试用";display:
 <button type="button" data-step="install" aria-pressed="false">首次安装</button>
 <button type="button" data-step="start" aria-pressed="true">开始使用</button>
 <button type="button" data-step="save" aria-pressed="false">保存设置</button>
-</div><label for="draftText" id="draftLabel">复制到所选工具的对话里</label>
+<button type="button" data-step="connect" aria-pressed="false">只接一个 AI</button>
+</div>
+<div id="draftConnect" hidden>
+<label>允许读取哪一个？
+<select id="draftSource" autocomplete="off">
+<option value="">请选择来源</option>
+<option>Codex</option><option>Cola</option><option>Antigravity</option><option>WorkBuddy</option><option>Gemini</option><option>Grok Bot</option>
+</select></label>
+<p>仅在本机读取该来源的索引、日志、缓存或可见侧栏，显示任务状态、标题和可用额度。范围持续用于新版网页、菜单栏和托盘，期间不能开会。请先等已有任务结束并退出旧版。旧版不识别此限制。</p>
+<p>想恢复时告诉助手「恢复第一次限定前的来源」。之前没设置过会恢复默认多来源，需另行同意。</p>
+<label><input type="checkbox" id="draftConsent" autocomplete="off" disabled><span id="draftPermission">选好来源后再确认</span></label>
+</div>
+<label for="draftText" id="draftLabel">复制到所选工具的对话里</label>
 <textarea readonly id="draftText" autocomplete="off" spellcheck="false"></textarea>
 <div class="draftRow draftActions"><button type="button" id="studioCopy">复制指令</button><button type="button" id="draftSelect">选中全文</button>
 <span id="draftInfo" role="status">只复制文字，不自动接入或安装。</span></div>
@@ -461,7 +514,7 @@ dialog[open]::before{content:"离线示例 · 仅在当前页面试用";display:
 
 <header><div class="brand"><svg width="40" height="38" viewBox="0 0 44 40"><g stroke="#352d29" stroke-width="3"><path fill="#ff864e" d="M4 18Q-2 -6 15 6Q22 4 29 6Q47 -6 40 18Q47 37 22 37Q-3 37 4 18Z"/><path fill="#fff2ce" d="M5 21Q11 11 22 26Q33 11 39 21Q42 36 22 36Q2 36 5 21Z" stroke="none"/><path stroke-linecap="round" d="M13 19v3m18-3v3m-11 5h4"/></g></svg><span id="brandName">余量</span><em>AI CLUB</em></div>
 <div class="tools"><button class="pill" id="meet">开会</button><button class="pill" id="dress" disabled>换形象</button><button class="pill" id="privacy">隐藏标题</button><button class="pill" id="usageButton" aria-haspopup="dialog" aria-controls="usageView">额度</button><button class="pill" id="manage">接入管理</button><button class="pill" id="night">收工检查</button></div></header>
-<div id="error" role="alert"></div>
+<div id="error" role="alert"></div><div id="scopeNotice"></div>
 <div id="desk"><div id="deskTop"><div><button id="signal">正在检查状态…</button><span id="pulse"></span></div><div id="controls"><button id="sessionButton">后台任务</button><button id="focusTime">专注 45 分钟</button><button id="pauseTeam" title="仅暂停本面板会议的下一阶段，当前任务继续">暂停会议派单</button></div></div><details id="tray"><summary><span id="deskTitle">待我处理与最近变动</span></summary>
 <div id="filters"></div><div id="events"></div><button id="seenAll">变动已阅</button>
 <span id="readScope"></span><small>「已看过」只收起本地提醒。暂停派单只影响会议的后续步骤。</small></details></div><div class="layout"><div class="field">
@@ -480,10 +533,17 @@ dialog[open]::before{content:"离线示例 · 仅在当前页面试用";display:
 </svg>
 <div class="intro"><div class="kicker" id="date">ON DUTY</div><h1 id="hero">小伙伴们正在集合…</h1>
 <div class="counts" id="counts"></div></div><div id="yard"></div></div>
+<section id="focusNote" hidden><svg aria-hidden="true" viewBox="0 0 120 100"><g stroke="#322d44" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path fill="#bbb6fb" d="M77 8a41 41 0 1 0 23 64Q42 75 77 8Z"/><path fill="#fff" d="m92 17 4 11 12 5-12 4-4 12-4-12-12-4 12-5Z"/><path fill="none" d="M30 48q6 7 11 0m7 3q6 7 11 1m-20 9q3 3 7 0"/></g></svg>
+<strong id="quietUntil"></strong><p>这里先安静一会儿。<br>结束专注后，再一起看变化。</p><button class="pill" id="peek">临时查看消息</button><small>其他客户端的弹窗由各自设置控制</small></section>
 <aside id="inbox"><div class="bar"><h2 id="heading">消息簿</h2><button id="clear">全部成员 ↗</button></div><div id="sub">只看本机 · 不会给 AI 发消息</div>
 <nav id="tabs"></nav><div class="wrap"><div id="list"></div></div>
 <div class="bar" id="stamp"><span id="stamptext">正在准备示例…</span><button id="refresh">↻ 刷新</button></div></aside></div>
-<details id="gate"><summary>再开一个任务，你今天还有空验收吗？</summary><p id="load"></p><button id="review" class="pill">先看新回复</button></details>
+<details id="gate"><summary>再开一个任务，你今天还有空验收吗？</summary><p id="load"></p><div id="handoffRows"></div><small id="coverage"></small><button id="review" hidden></button>
+<details id="budget"><summary>再接一件，时间够吗？</summary>
+<div class="bar"><label>我有 <input id="timeLeft" type="number" min="0" max="1440" step="1" inputmode="numeric"> 分钟</label>
+<label>每件要看 <input id="perItem" type="number" min="1" max="1440" step="1" inputmode="numeric"> 分钟</label>
+<button id="resetBudget">清空</button></div>
+<output id="budgetResult" aria-live="polite"></output><small>只算等你决定的事，按同样时长多估一件。数字留在本页，刷新即清空。</small></details></details>
 <div id="notice" role="status"></div><footer>离线示例 · 点工位查看记录，点换形象试穿。未读不代表必须处理，休息不代表任务已验收。</footer>
 <dialog id="usageView" aria-labelledby="usageTitle">
 <div class="bar"><h2 id="usageTitle">额度与用量</h2><button id="closeUsage">收起</button></div>
@@ -509,7 +569,8 @@ dialog[open]::before{content:"离线示例 · 仅在当前页面试用";display:
 <div id="lookmsg" role="status"></div>
 <div class="bar bottom"><button id="restore">恢复默认</button><div class="tools"><button id="applyLook" class="pill">保存形象</button><button id="finishLook" class="pill">完成</button></div></div>
 </dialog>
-<dialog id="room" aria-label="项目会议室"><div class="roomTop"><h2>项目会议室</h2><button id="switchRoom" hidden>＋ 新议题</button><button id="leave">收起</button></div>
+<dialog id="room" aria-label="项目会议室"><div class="roomTop"><h2>项目会议室</h2><button id="showRecords" aria-controls="archive" hidden>历史会议</button><button id="switchRoom" hidden>＋ 新议题</button><button id="leave">收起</button></div>
+<p id="roomHint" hidden></p><section id="archive" hidden aria-label="会议档案" aria-live="polite"></section>
 <div id="composer" hidden>
  <div class="picker">
   <div id="meetingMode" class="choices" role="group" aria-label="讨论方式">
@@ -624,19 +685,41 @@ function make(tag,text,cls){let n=document.createElement(tag);n.textContent=text
 function btn(t,fn,on){let b=make('button',t);b.onclick=fn;b.setAttribute('aria-pressed',!!on);return b}
 let data,app='',tab='focus',hide=false,night=false,loading=false;
 let refreshTimer,failures=0,pendingHash=location.hash,looksReady=false;
+// A refresh during screen sharing must not reveal titles. Persist only the
+// boolean in this live tab, never meeting data, identifiers or local links.
+function setPrivacy(value){
+ hide=value;
+ $('privacy').textContent=hide?'显示标题':'隐藏标题';
+ if(location.protocol==='http:'){
+   try{if(hide)sessionStorage.setItem('hideTitles','yes');else sessionStorage.removeItem('hideTitles')}catch{}
+ }
+}
+if(location.protocol==='http:'){
+ let initial=true;
+ try{initial=sessionStorage.getItem('hideTitles')==='yes'}catch{}
+ setPrivacy(initial||pendingHash.startsWith('#private-'))
+}
 function setRefresh(delay){
  clearTimeout(refreshTimer);
  refreshTimer=setTimeout(()=>{if($('modal').open)setRefresh(15000);else update()},delay)
 }
 function handleRoute(){
  if(!data||!pendingHash)return;
- const hash=pendingHash;
+ const privateRoute=pendingHash.startsWith('#private-');
+ const hash=privateRoute?'#'+pendingHash.slice(9):pendingHash;
+ if(privateRoute){
+   for(const modal of document.querySelectorAll('dialog[open]'))modal.close();
+   setPrivacy(true);draw()
+ }
  if(hash.startsWith('#looks')&&!looksReady)return;
  pendingHash='';
+ if(/^#meeting-[\w-]+$/.test(hash)&&!data.only){openMeetingRecord(hash.slice(9));return}
+ if(hash==='#handoff'){showHandoff(true);return}
  if(!['#attention','#tasks','#room','#usage','#manage','#looks','#looks-cow'].includes(hash))return;
  for(const modal of document.querySelectorAll('dialog[open]'))modal.close();
  if(hash==='#tasks')openSeats();
- if(hash==='#room')$('meet').click();
+ if(hash==='#room'&&!data.only)$('meet').click();
+ if(data.only&&hash==='#room')$('manage').click();
  if(hash==='#attention')$('signal').click();
  if(hash==='#manage')$('manage').click();
  if(hash==='#usage')$('usageButton').click();
@@ -673,6 +756,7 @@ async function attention(cmd,rev){
  if(cmd==='seen')payload.revs=data.attention.changes.map(x=>x.rev);
  const response=await studioSandbox.request('/attention',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
  if(!response.ok)throw Error();
+ if(cmd==='focus'){$('tray').open=false;$('gate').open=false;night=false;document.body.classList.remove('dim');$('night').textContent='收工检查'}
  if(cmd==='return'){view='changes';$('tray').open=true}
  if(cmd==='pause'||cmd==='resume')await pollRound();
  while(loading)await new Promise(res=>setTimeout(res,60));
@@ -766,46 +850,83 @@ function drawUsage(){
 $('usageView').addEventListener('close',()=>clearTimeout(usageDeadline));
 $('usageButton').onclick=()=>{$('usageView').showModal();drawUsage();$('usageView').scrollTop=0};
 $('closeUsage').onclick=()=>$('usageView').close();
+let quietSince=0,staleTimer;
+function fresh(){
+ const age=Date.now()/1000-data?.at;
+ return !failures&&Number.isFinite(age)&&age>=-5&&age<60
+}
 function dashboard(){
  drawUsage();
  const a=data.attention;if(!a)return;
  const now=Date.now()/1000,focused=a.focus>now;
- const lists={decision:a.queue.filter(x=>x.kind==='decision'&&x.until<=now),stop:a.queue.filter(x=>x.kind==='stop'&&x.until<=now),later:a.queue.filter(x=>x.until>now),changes:a.changes};
+ if(focused&&quietSince!==a.focus){
+   peek=false;night=false;$('night').textContent='收工检查';
+   $('gate').open=false;$('tray').open=false;document.body.classList.remove('dim')
+ }
+ quietSince=focused?a.focus:0;
+ $('meet').textContent=focused?'开会':data.meetingRunning?'会议进行中':lastMeeting?.id?'查看会议':'开会';
+ const all=a.unresolved||a.queue;
+ const lists={quiet:all.filter(x=>x.seen),decision:a.queue.filter(x=>x.kind==='decision'&&x.until<=now),stop:a.queue.filter(x=>x.kind==='stop'&&x.until<=now),later:a.queue.filter(x=>x.until>now),changes:a.changes};
  const count=lists.decision.length,stops=lists.stop.length;
+ $('usageButton').hidden=focused||consoleSettings.hide_quota;
+ $('usageFromSettings').hidden=!$('usageButton').hidden;
+ $('meet').hidden=$('pauseTeam').hidden=!!data.only;
+ const canSend=['Codex','Antigravity'].filter(k=>data.sources[k]&&data.sources[k]!=='已关闭');
+ $('sessionButton').hidden=!canSend.length&&!data.managed?.length;
+ $('createTask').hidden=!canSend.length;
+ for(const option of $('taskAgent').options)option.disabled=!canSend.includes(option.value);
+ if(canSend.length&&!canSend.includes($('taskAgent').value)){$('taskAgent').value=canSend[0];policy()}
+ $('scopeNotice').textContent=data.only?'只接入 '+data.only+' · '+data.sources[data.only]+'。接入管理可查看范围，会议已停用。':'';
  $('focusTime').textContent=focused?'结束专注 · '+clockText(a.focus):'专注 '+studioConfig.minutes+' 分钟';
  $('focusTime').onclick=()=>attention(focused?'return':'focus');
- $('pauseTeam').textContent=data.paused?'恢复会议派单':'暂停会议派单';
- $('pauseTeam').onclick=()=>attention(data.paused?'resume':'pause');
+ $('pauseTeam').textContent=focused?'会议派单设置':data.paused?'恢复会议派单':'暂停会议派单';
+ $('pauseTeam').onclick=()=>focused?$('meet').click():attention(data.paused?'resume':'pause');
  $('desk').classList.toggle('quiet',focused);
- $('signal').textContent=focused?'专注中 · '+clockText(a.focus)+' 结束':count?count+' 件事等你决定':stops?stops+' 条异常待排查':'暂未检测到明确请求';
+ $('signal').textContent=focused?'专注中 · '+clockText(a.focus)+' 结束':count?count+' 件事等你决定':stops?stops+' 条异常待排查':all.length?'还有 '+all.length+' 件已推迟或收起提醒':'暂未检测到明确请求';
  const incomplete=Object.entries(data.sources).filter(([,v])=>/过期|不可读|未获/.test(v)).map(([k,v])=>k+' · '+v);
  $('readScope').textContent=[...incomplete,'已有对话只显示可读状态。未读、空闲和侧栏的「准备就绪」都不会算作待决定事项。'].join('　');
  const own=(data.managed||[]),waiting=own.filter(askSeat).length;
  $('sessionButton').textContent=focused?'后台任务':waiting?'后台任务 · '+waiting+' 待决定':data.managedBusy?'后台任务 · '+data.managedBusy+' 运行中':'后台任务';
- $('signal').onclick=()=>{view=count?'decision':stops?'stop':'changes';$('tray').open=true;dashboard()};
- $('pulse').textContent=(data.paused?'会议派单已暂停 · ':data.meetingStage?data.meetingStage+' · ':'')+(focused?'变动静默收集，结束后集中查看':a.changes.length+' 条变动未查看 · '+clockText(data.at)+' 更新');
+ $('signal').onclick=()=>{view=count?'decision':stops?'stop':lists.later.length?'later':lists.quiet.length?'quiet':'changes';$('tray').open=true;dashboard()};
+ $('pulse').textContent=(focused?'':data.paused?'会议派单已暂停 · ':data.meetingStage?data.meetingStage+' · ':'')+(focused?'变动静默收集，结束后集中查看':a.changes.length+' 条变动未查看 · '+clockText(data.at)+' 更新');
  $('deskTitle').textContent=focused?'查看静默队列':'待我处理与最近变动';
- $('filters').replaceChildren(...Object.entries({decision:'待决定',stop:'待排查',changes:'变动',later:'稍后'}).map(([k,t])=>btn(t+' '+lists[k].length,()=>{view=k;dashboard()},view===k)));
+ $('filters').replaceChildren(...Object.entries({decision:'待决定',stop:'待排查',changes:'变动',later:'稍后',quiet:'已收起'}).map(([k,t])=>btn(t+' '+lists[k].length,()=>{view=k;dashboard()},view===k)));
  const kinds={new:'新回复',decision:'待决定',stop:'中断或失败',done:'本轮结束'};
  const nodes=lists[view].map(x=>{
  const row=make('div','','event'),txt=make('div','');
  const label=x.kind==='decision'?({approval:'待审批',input:'等你回答',step:'待决定'}[x.needsKind]||kinds.decision):x.problem||kinds[x.kind];
  txt.append(make('b',x.app+' · '+label),make('span',view==='later'?clockText(x.until)+' 再显示':clockText(x.at)+' 发现'),make('p',hide?'已隐藏标题':x.title));row.append(txt);
  const buttons=make('div','','eventActions');
- if(x.managed)buttons.append(btn('查看任务',()=>openSeats(x.id)));else if(x.meeting||data.launch.includes(x.app))buttons.append(btn(x.meeting?'查看会议':x.route||'打开应用',()=>x.meeting?$('meet').click():jumpTo(x.app,x)));
- if(view==='later')buttons.append(btn('移回',()=>attention('undo',x.rev)));
- else if(view!=='changes')buttons.append(btn('稍后 30 分钟',()=>attention('later',x.rev)),btn('已看过',()=>attention('ack',x.rev)));
+ if(x.managed)buttons.append(btn('查看任务',()=>openSeats(x.id)));else if(x.meeting||data.launch.includes(x.app))buttons.append(btn(x.meeting?'查看会议':x.route||'打开应用',()=>x.meeting?showMeeting(x):jumpTo(x.app,x)));
+ if(x.expiresAt)txt.append(make('small',clockText(x.expiresAt)+' 前确认，超时后需核实'));
+ if(view==='later'||view==='quiet')buttons.append(btn('移回',()=>attention('undo',x.rev)));
+ else if(view!=='changes'){
+   if(!x.expiresAt||x.expiresAt>now+1850)buttons.append(btn('稍后 30 分钟',()=>attention('later',x.rev)));
+   buttons.append(btn('已看过',()=>attention('ack',x.rev)))
+ }
  row.append(buttons);return row
  });
- if(!nodes.length)nodes.push(make('p',({decision:'目前没有待处理的明确请求。',stop:'目前没有待排查的异常。',later:'没有推迟的事项。',changes:'没有新变动。下次状态更新时会自动汇总。'})[view]));
+ if(!nodes.length)nodes.push(make('p',({decision:'目前没有待处理的明确请求。',stop:'目前没有待排查的异常。',quiet:'没有已收起的提醒。',later:'没有推迟的事项。',changes:'没有新变动。下次状态更新时会自动汇总。'})[view]));
  if(view==='changes'&&a.since)nodes.unshift(make('p','从 '+clockText(a.since)+' 开始专注后，观察到 '+a.changes.filter(x=>x.at>a.since).length+' 条最新变动。'));
  $('events').replaceChildren(...nodes);
  $('seenAll').hidden=view!=='changes'||!lists.changes.length;
- $('seenAll').onclick=()=>attention('seen')
+ $('seenAll').onclick=()=>attention('seen');
+ if(!fresh())markStale()
 }
 
 function draw(){
- if(!data)return;dashboard();
+ if(!data)return;
+ const stale=!fresh();
+ $('list').inert=$('yard').inert=$('counts').inert=stale;
+ $('focusTime').disabled=$('pauseTeam').disabled=stale;
+ dashboard();
+ const focused=data.attention?.focus>Date.now()/1000;
+ if(!focused||!document.body.classList.contains('focusing'))peek=false;
+ document.body.classList.toggle('focusing',focused);
+ $('focusNote').hidden=!focused||peek;
+ $('inbox').hidden=focused&&!peek;$('counts').hidden=focused;
+ $('quietUntil').textContent=focused?'专注到 '+clockText(data.attention.focus):'';
+ $('clear').textContent=focused?'收起消息':'全部成员 ↗';
  const managed=(data.managed||[]).map(j=>({...j,managed:true,ts:j.at,needs:askSeat(j),needsKind:j.state==='review'?'step':'input',
     problem:({uncertain:'状态未确认',failed:'未完成',cancelled:'已取消'})[j.state],
     state:askSeat(j)?'ask':runningSeat(j)?'busy':['failed','uncertain'].includes(j.state)?'stop':'done'}));
@@ -825,6 +946,11 @@ function draw(){
  let single=active.length===1?active[0]:list.length===1?list[0]:null;
  let pick=list.length>1&&!single&&list.some(r=>r.route||r.managed);
  let hint=single?.managed?'查看任务':!can?'查看记录':pick?'选择对话':single?.route||'打开应用';
+ if(focused){
+   const pet=btn('',()=>{peek=true;choose(k,'all')});
+   pet.className='pet';pet.innerHTML=renderLook(k,looks[k],0,0,0,false);
+   pet.append(make('span',k,'nametag'),make('span','查看记录 ›','jumpLink'));return pet
+ }
  let pet=btn('',()=>{if(single?.managed){openSeats(single.id);return}choose(k,pick&&active.length?'focus':'all');if(can&&!pick)jumpTo(k,single);if(pick){$('list').querySelector('article')?.focus({preventScroll:true});note('有多条记录，请点要打开的那一条')}},app===k);pet.className='pet';pet.title=src+' · '+hint;
  pet.innerHTML=renderLook(k,looks[k],a,b||asks,s,!flags.length&&(u||!list.length));
  let label=make('span',k,'nametag');label.append(make('small',flags.length?flags.join(' · '):alt));pet.append(label,make('span',hint+(can&&!pick?' ↗':' ›'),'jumpLink'));return pet
@@ -846,8 +972,7 @@ function draw(){
  if(!cards.length){let empty=make('div',app?data.sources[app]+' · 没有匹配的会话':'没有匹配的记录','empty');empty.prepend(make('div','( ˘ᴗ˘ )'));cards.push(empty)}
  $('list').replaceChildren(...cards);
  $('stamptext').textContent=new Date(data.at*1000).toLocaleTimeString('zh-CN',{hour12:false})+' 更新 · '+n('unknown')+' 条未知';
- $('gate').querySelector('summary').textContent=night?'收工检查 · 任务照常运行':'再开一个任务，你今天还有空验收吗？';
- $('load').textContent='还有 '+n('busy')+' 条在跑，'+n('new')+' 条有新回复。'+(night?'另有 '+n('stop')+' 条中断。仅查看状态，不停止任务、不安排值班。':'如果结果同时回来，先选一条看完，再决定是否派新活。');
+ handoff(rows,focused);
 }
 async function update(){
  if(loading)return;
@@ -855,34 +980,136 @@ async function update(){
  clearTimeout(refreshTimer);
  try{
  const r=await studioSandbox.request('/data',{signal:AbortSignal.timeout(22000)});
+ if(r.status===409)throw Error('sources');
  if(!r.ok)throw Error();
  data=await r.json();failures=0;draw();$('error').textContent='';
+ clearTimeout(staleTimer);
+ staleTimer=setTimeout(()=>{if(!fresh())markStale()},Math.max(0,60002+data.at*1000-Date.now()));
  if(!looksReady)loadLooks();
  handleRoute()
- }catch{
+ }catch(e){
  failures++;
- $('error').textContent=failures<3?'暂时无法更新，正在自动检查。':'本页数据已过期。若服务已重启，请从余量托盘或菜单栏打开新页面。';
- if(data)$('signal').textContent='当前状态待核实';
+ $('error').textContent=e.message==='sources'?'来源设置或工作台版本已变。请检查配置，退出旧版后重开余量。':failures<3?'暂时无法更新，正在自动检查。':'本页数据已过期。若服务已重启，请从余量托盘或菜单栏打开新页面。';
+ if(data){$('signal').textContent='当前状态待核实';markStale()}
  if($('usageView').open)drawUsage()
  }finally{
  loading=false;$('refresh').disabled=false;
  setRefresh(failures?[2000,5000,15000,30000][Math.min(failures-1,3)]:15000)
  }
 }
-$('clear').onclick=()=>choose('','focus');$('privacy').onclick=()=>{hide=!hide;$('privacy').textContent=hide?'显示标题':'隐藏标题';draw()};
-$('night').onclick=()=>{night=!night;document.body.classList.toggle('dim',night);$('night').textContent=night?'退出检查':'收工检查';$('gate').open=night;choose('','focus');if(night)$('gate').scrollIntoView({block:'nearest'})};
-$('review').onclick=()=>choose('','new');$('refresh').onclick=update;
+let peek=false;
+$('peek').onclick=()=>{peek=true;choose('','all')};
+$('clear').onclick=()=>{peek=false;choose('','focus')};$('privacy').onclick=()=>{setPrivacy(!hide);draw()};
+function showMeeting(row){
+ if(row.meetingId)openMeetingRecord(row.meetingId);
+ else $('meet').click()
+}
+function showHandoff(on){
+ night=on;
+ document.body.classList.toggle('dim',on);
+ $('night').textContent=on?'退出检查':'收工检查';
+ $('gate').open=on;draw();
+ if(on)$('gate').scrollIntoView({block:'start'})
+}
+function markStale(){
+ $('signal').textContent='当前状态待核实';
+ $('pulse').textContent='上次读取 '+clockText(data.at)+' · 请刷新';
+ $('handoffRows').replaceChildren();
+ $('events').replaceChildren(make('p','上次记录已过期。刷新后再处理。'));
+ $('filters').replaceChildren();$('seenAll').hidden=true;
+ $('stamptext').textContent='旧记录 · '+clockText(data.at);
+ $('list').inert=true;$('yard').inert=true;$('counts').inert=true;
+ $('focusTime').disabled=$('pauseTeam').disabled=true;
+ $('hero').textContent='上次记录，等待刷新。';
+ $('gate').querySelector('summary').textContent='收工检查 · 信息已过期';
+ $('load').textContent='暂时无法核对任务。请先刷新，别重复提交。';
+ $('handoffRows').replaceChildren();$('coverage').textContent='';$('review').hidden=true;
+ $('budgetResult').textContent='';
+}
+function estimate(){
+ const left=$('timeLeft'),per=$('perItem'),out=$('budgetResult');
+ if(!data||!left.value||!per.value||!fresh()){out.textContent='';return}
+ if(!$('handoffRows').children.length&&!data.items.length&&!data.managed?.length){out.textContent='暂无可见任务。请先核对来源，再估算时间。';return}
+ if(!left.validity.valid||!per.validity.valid){out.textContent='请填写一天内的整分钟数，每件至少 1 分钟。';return}
+ const a=data.attention,n=(a.unresolved||a.queue).filter(x=>x.kind==='decision').length;
+ const total=n*per.valueAsNumber,more=total+per.valueAsNumber,delta=left.valueAsNumber-more;
+ out.textContent='可见待决定 '+n+' 件约 '+total+' 分钟。多接一件共 '+more+' 分钟，'+(delta<0?'超出 '+(-delta)+' 分钟。':delta?'还剩 '+delta+' 分钟。':'刚好用完。')
+}
+$('timeLeft').oninput=$('perItem').oninput=estimate;
+$('resetBudget').onclick=()=>{$('perItem').value=$('timeLeft').value='';estimate()};
+function handoff(rows,focused){
+ const a=data.attention;if(!a)return;
+ const gate=$('gate'),now=Date.now()/1000;
+ if(!fresh()){markStale();return}
+ const all=a.unresolved||a.queue,asks=all.filter(x=>x.kind==='decision'),stops=all.filter(x=>x.kind==='stop');
+ const pending=rows.filter(x=>x.candidate&&!x.needs);
+ const busy=rows.filter(x=>!x.needs&&x.state==='busy').length;
+ const news=rows.filter(x=>!x.needs&&!x.candidate&&x.state==='new').length;
+ const unknown=rows.filter(x=>!x.needs&&!x.candidate&&x.state==='unknown').length;
+ const gaps=Object.entries(data.sources).filter(([k,v])=>/过期|不可读|未获|未检测|仅可见侧栏|暂无侧栏|未找到/.test(v)||((data.only===k||data.modes[k]==='pin')&&/未发现|无记录|暂无可读|无可见|已关闭/.test(v)));
+ const hint=asks.length?asks.length+' 件等你决定':stops.length||pending.length?'先核对异常':'当前记录里没有明确请求';
+ gate.querySelector('summary').textContent=focused&&!gate.open?'收工检查 · 主动展开才显示进度':'收工检查 · '+hint;
+ if(!gate.open)return;
+ const lines=[busy+' 条运行中',news+' 条普通回复',stops.length+pending.length+' 条待核实'];
+ if(data.meetingRunning)lines.push(data.paused?'会议等待恢复派单':'会议进行中');
+ $('load').textContent=lines.join('　·　');
+ const list=$('handoffRows');
+ function item(x,handled=false){
+   const node=make('div','','event'),info=make('div',''),actions=make('div','','eventActions');
+   const label=handled?'本机已处理':x.kind==='decision'?'等你决定':x.problem||'待核实';
+   info.append(make('b',x.app+' · '+label),make('p',hide?'已隐藏标题':x.title));
+   if(x.expiresAt)info.append(make('small',clockText(x.expiresAt)+' 前确认，超过时限需核实'));
+   if(!handled&&x.seen)info.append(make('small','只收起了提醒，事情还在等你。'));
+   else if(!handled&&x.until>now)info.append(make('small',clockText(x.until)+' 再提醒'));
+   if(x.meeting)actions.append(btn('查看这场会',()=>showMeeting(x)));
+   else if(x.managed)actions.append(btn('查看任务',()=>openSeats(x.id)));
+   else if(data.launch.includes(x.app))actions.append(btn(x.route||'打开应用',()=>jumpTo(x.app,x)));
+   else info.append(make('small','请在 '+x.app+' 核对原记录。'));
+   if(!handled&&(x.seen||x.until>now))actions.append(btn('恢复提醒',()=>attention('undo',x.rev)));
+   if(x.meetingId)actions.append(btn(handled?'重新列入待办':'我已处理',()=>attention(handled?'reopen':'resolve',x.rev)));
+   node.append(info,actions);return node
+ }
+ const nodes=[...asks,...stops,...pending].map(x=>item(x));
+ if(a.resolved?.length){
+    const done=make('details','');done.open=!!list.querySelector('details[open]');
+    done.append(make('summary','本机已处理的会议 · '+a.resolved.length),...a.resolved.map(x=>item(x,true)));nodes.push(done)
+ }
+ list.replaceChildren(...nodes);
+ const notes=[];
+ if(gaps.length)notes.push('读取受限：'+gaps.map(([k,v])=>k+'（'+v+'）').join('、')+'。');
+ if(unknown)notes.push(unknown+' 条状态不明。');
+ if(!rows.length&&!all.length)notes.push('暂无可见任务。请在接入管理核对来源。');
+ if(data.meetingRunning||busy)notes.push('仍在执行的本机任务需要电脑保持唤醒和联网。');
+ if(all.some(x=>x.meeting))notes.push('标记处理仅影响本机待办，不会发送决定。');
+ notes.push('根据 '+clockText(data.at)+' 可读记录整理。普通回复可以晚点看。');
+ $('coverage').textContent=notes.join(' ');
+ const review=$('review');review.hidden=false;
+ if(gaps.length||(!rows.length&&!all.length)){review.textContent='核对接入范围';review.onclick=()=>$('manage').click()}
+ else if(news||unknown||busy){
+    review.textContent=news?'看普通回复':unknown?'核对未知记录':'看运行记录';
+    review.onclick=()=>{peek=true;choose('',news?'new':unknown?'all':'busy');$('inbox').scrollIntoView({block:'nearest'})}
+ }else review.hidden=true;
+ estimate()
+}
+$('gate').ontoggle=()=>{
+ if(!data)return;
+ if(night&&!$('gate').open){showHandoff(false);return}
+ draw()
+};
+$('night').onclick=()=>showHandoff(!night);
+$('refresh').onclick=update;
 $('manage').onclick=()=>{
  if(!data)return;
  $('msg').textContent='';
  const panel=$('options');panel.replaceChildren();
+ if(data.only)panel.append(make('p','只允许读取 '+data.only+'。关闭后暂停读取。想恢复之前的来源，请先完成任务，退出菜单栏、托盘和网页，等服务空闲约 3 分钟，再请助手运行 scripts/start.py --live --restore-sources。'));
  const apps=getApps(), live=apps.filter(k=>data.visible.includes(k)||/未获|不可读/.test(data.sources[k])),rest=apps.filter(k=>!live.includes(k));
  if(Object.values(data.sources).some(v=>v.includes('未获辅助功能权限'))){
    panel.append(make('p','当前启动程序未获辅助功能权限，无法读取部分侧栏。仍可查看本机索引。'))
  }
  const entry=k=>{
  let l=make('label',''),sel=document.createElement('select');sel.dataset.app=k;sel.setAttribute('aria-label',k);
- for(let [v,t] of [['auto','自动'],['pin','常驻'],['off','关闭']])sel.add(new Option(t,v));
+ for(let [v,t] of (data.only?[['pin','常驻'],['off','关闭']]:[['auto','自动'],['pin','常驻'],['off','关闭']]))sel.add(new Option(t,v));
  sel.value=data.modes[k];l.append(make('span',k),make('small',data.sources[k]),sel);return l};
  if(live.length)panel.append(make('h3','当前显示或需检查 · '+live.length),...live.map(entry));
  if(rest.length){let d=make('details','');d.id='sleeping';d.open=!live.length;d.append(make('summary','其他可接入 · '+rest.length),...rest.map(entry));panel.append(d)}
@@ -1313,7 +1540,7 @@ function configureRoom(){
   lead+' 定要求，'+author+' 先出方案。每轮由 '+reviewer+' 提意见，'+author+' 回应修改。'+(full?'评审通过也继续互评，完成后由 ':'通过就提前交给 ')+lead+' 汇总。':
   lead+' 分工，两位成员各自回答，最后由 '+lead+' 汇总。';
  $('roundInfo').textContent=(dialogue?'议题、要求和每轮发言三方可见。':'议题与分工三方可见，回答只交给负责人。')+
-   '请别填隐私信息。Gemini 和 Opus 通过 Antigravity 调用，记录留在本机。';
+   '请别填隐私信息。Gemini 和 Opus 通过 Antigravity 调用，记录留在本机。使用你的订阅，超出套餐可能另计费。';
  $('roundBudget').textContent=dialogue?'最多 '+(3+2*roundLimit)+' 次订阅调用':'共 4 次订阅调用'
 }
 $('leader').onchange=$('author').onchange=$('fullRounds').onchange=configureRoom;
@@ -1404,12 +1631,101 @@ function renderDialogue(m,box,brief){
  if(m.plan||turns.length)box.append(details)
 }
 let lastMeeting,editingTopic=false;
+const historyURL='/history';
+let archiveSequence=0;
+function applyRoomPrivacy(m){
+ const disabled=!!m?.unavailable&&!m?.id;
+ $('room').toggleAttribute('data-private',hide);
+ $('room').toggleAttribute('data-disabled',disabled);
+ $('roomHint').hidden=!hide&&!disabled;
+ $('roomHint').textContent=disabled?'只接入一个来源时不读取会议记录，也不能发起讨论。':
+  '已隐藏议题和发言。请收起会议室，在工作台选择「显示标题」后再查看。';
+ $('showRecords').hidden=disabled||location.protocol==='file:'||typeof studioSandbox!=='undefined'
+}
+function showArchive(show){
+ archiveSequence++;
+ const room=$('room');
+ room.toggleAttribute('data-history',show);
+ $('showRecords').textContent=show?'返回会议室':'历史会议';
+ $('showRecords').setAttribute('aria-expanded',String(show));
+ $('archive').hidden=!show;$('archive').replaceChildren();
+ room.scrollTop=0;
+ return archiveSequence
+}
+function archiveTime(at){
+ return new Date(at*1000).toLocaleString('zh-CN',{hour12:false})
+}
+function archiveStatus(m){
+ if(m.unavailable)return '记录不可用';
+ if(m.interrupted)return '结果待核实';
+ if(m.phase==='stopped')return '已停止';
+ if(m.phase==='failed')return '未完成';
+ if(m.verify)return '汇总待核实';
+ return m.needs?'汇总有决定项':'无需决定'
+}
+async function openMeetingRecord(id=''){
+ const room=$('room'),box=$('archive');
+ applyRoomPrivacy(lastMeeting);
+ if($('showRecords').hidden)return;
+ const seq=showArchive(true);
+ if(!room.open)room.showModal();
+ const content=make('div','正在读取本机记录…');
+ if(id){
+  box.append(roomAction('allRecords','← 历史会议',()=>openMeetingRecord()));
+ }else{
+  box.append(make('p','最近 30 场记录，按保存时间排列。仅供回看，不会重新发送。收起提醒或标为已处理不会改动原汇总。'))
+ }
+ box.append(content);
+ if(id&&hide){content.textContent=$('roomHint').textContent;return}
+ try{
+  if(id&&!/^[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$/.test(id))throw Error();
+  const r=await studioSandbox.request(id?historyURL+'/'+id:historyURL,{signal:AbortSignal.timeout(12000)});
+  if(!r.ok)throw Error();
+  const m=await r.json();
+  if(seq!==archiveSequence||!room.open)return;
+  content.replaceChildren();
+  if(!id){
+   if(!Array.isArray(m))throw Error();
+   if(!m.length)content.textContent='还没有已保存的记录。';
+   for(const h of m){
+    const entry=make('button','','archiveRow');
+    entry.append(make('span',archiveTime(h.at)),make('b',archiveStatus(h)+'　›'));
+    entry.onclick=()=>openMeetingRecord(h.id);content.append(entry)
+   }
+   return
+  }
+  if(m.id!==id||m.running||!m.archived)throw Error();
+  if(hide){content.textContent=$('roomHint').textContent;return}
+  content.append(make('p',archiveTime(m.at)+' · 只读 · '+m.stage),make('h3',m.topic));
+  const label=m.error||(m.phase==='stopped'?'已停止，保留停止前的发言。':
+    m.decision===''?'负责人明确写了无需决定。':m.decision?'汇总中的决定项\n'+m.decision:'汇总没有明确的决定项，请核对原文。');
+  content.append(make('p',label,'archiveDecision'));
+  if(m.final)content.append(make('b',m.lead+' 的汇总'),make('p',m.final));
+  const add=(name,text)=>{
+   if(!text)return;
+   const d=make('details','');d.append(make('summary',name),make('p',text));content.append(d)
+  };
+  add(m.lead+' 的分工',m.plan);
+  if(m.mode==='dialogue'){
+   for(const t of m.turns)add((t.round?'第 '+t.round+' 轮 · ':'首稿 · ')+t.author,t.text)
+  }else{
+   m.members.forEach((name,i)=>add(name+' 的发言',i?m.second:m.first))
+  }
+ }catch{
+  if(seq===archiveSequence)content.textContent=id?'无法读取指定记录。它可能已移走、格式不兼容或已损坏。未改动原文件。':'暂时无法读取记录，请核对工作台连接。'
+ }
+}
+$('showRecords').onclick=()=>{
+ if($('archive').hidden)openMeetingRecord();
+ else{showArchive(false);pollRound()}
+};
+$('room').onclose=()=>{if(!$('room').open)showArchive(false)};
 function viewMode(edit){
  editingTopic=edit;
  $('composer').hidden=!edit;$('minutes').hidden=edit;
  $('switchRoom').hidden=!lastMeeting?.id||!!lastMeeting.running;
  $('switchRoom').textContent=edit?'返回会议':'换一种讨论方式';
- $('room').scrollTop=0
+ if($('archive').hidden)$('room').scrollTop=0
 }
 $('switchRoom').onclick=()=>{viewMode(!editingTopic);if(editingTopic)$('goal').focus()};
 function renderMeeting(m){
@@ -1496,9 +1812,10 @@ async function pollRound(){
  try{
  const r=await studioSandbox.request(roundURL,{signal:AbortSignal.timeout(16000)});if(!r.ok)throw Error();const m=await r.json();
  if(seq!==roundSequence||roundSending)return;
- $('goRound').disabled=!!m.running||!!m.paused;$('goRound').textContent=m.paused?'派单已暂停':'演示这场讨论';
+ applyRoomPrivacy(m);
+ $('goRound').disabled=!!m.running||!!m.paused||!!(m.unavailable&&!m.id);$('goRound').textContent=m.paused?'派单已暂停':'演示这场讨论';
  $('resumeRound').hidden=!m.paused;
- $('meet').textContent=m.running?'会议进行中':m.id?'查看示例会议':'开会';
+ $('meet').textContent=data?.attention?.focus>Date.now()/1000?'开会':m.running?'会议进行中':m.id?'查看示例会议':'开会';
  if(m.running||$('room').open)polling=setTimeout(pollRound,m.running?2500:7000);
  if($('roundError').dataset.network){$('roundError').textContent='';delete $('roundError').dataset.network}
  const state=JSON.stringify(m);
@@ -1512,7 +1829,7 @@ async function pollRound(){
  if($('room').open||lastMeeting?.running)polling=setTimeout(pollRound,5000)
  }
 }
-$('meet').onclick=()=>{$('room').showModal();pollRound()};
+$('meet').onclick=()=>{showArchive(false);applyRoomPrivacy(lastMeeting);$('room').showModal();pollRound()};
 $('leave').onclick=()=>$('room').close();
 function pauseRoom(paused){return sendRound({cmd:paused?'resume':'pause'},'/attention')}
 $('resumeRound').onclick=()=>pauseRoom(true);
@@ -1556,6 +1873,7 @@ function policy(){
 }
 $('taskAgent').onchange=$('taskMode').onchange=policy;policy();
 function openSeats(id=''){
+ if($('sessionButton').hidden){$('manage').click();return}
  chosenSeat=id;seatPrevious='';$('createTask').open=false;
  $('taskCards').replaceChildren();$('sendTask').disabled=true;$('taskNotice').textContent='正在读取任务…';
  if(!$('sessions').open)$('sessions').showModal();
@@ -1597,16 +1915,19 @@ async function readSeats(){
  try{
  const res=await studioSandbox.request(seatsURL,{signal:AbortSignal.timeout(16000)});if(!res.ok)throw Error();const rows=await res.json();
  if(seq!==seatSequence||seatBusy)return;
- seatFailures=0;$('sendTask').disabled=false;
+ const archived=res.status===203;
+ seatFailures=0;$('sendTask').disabled=archived;
+ if(archived)$('taskNotice').textContent='旧版临时只读，请立即另存结果。空闲约 3 分钟后服务退出，查看不会延长保留时间。';
  if(/正在读取任务|面板连接已断开/.test($('taskNotice').textContent))$('taskNotice').textContent='';
  const live=rows.some(runningSeat);
- const rev=JSON.stringify(rows.map(x=>x.rev))+hide;
+ const rev=JSON.stringify(rows.map(x=>x.rev))+hide+archived;
  if(seatPrevious!==rev){
  const changed=seatPrevious!=='';seatPrevious=rev;
  if($('sessions').open){
  rows.sort((a,b)=>Number(askSeat(b))-Number(askSeat(a))||Number(runningSeat(b))-Number(runningSeat(a)));
  $('taskCards').replaceChildren(...rows.map(seatCard));
- if(!rows.length)$('createTask').open=true;
+ if(archived)$('taskCards').querySelectorAll('button').forEach(button=>button.disabled=true);
+ if(!rows.length&&!archived)$('createTask').open=true;
  if(chosenSeat){$('taskCards').querySelector('.chosen')?.scrollIntoView({block:'nearest'});chosenSeat=''}
  }
  if(changed||rows.length){while(loading&&seq===seatSequence)await new Promise(r=>setTimeout(r,80));if(seq===seatSequence)update()}
@@ -1672,6 +1993,7 @@ const studioSandbox=(()=>{
         kind:'decision',title:state.meeting.decision,at:state.meeting.at});
     const changes=items.filter(i=>i.state==='new').map(i=>({...i,kind:'new',rev:i.id,at:i.ts}));
     const attention={focus:state.focus,since:state.since,
+      unresolved:queue.map(i=>({...i,until:state.later[i.rev]||0,seen:state.hidden.has(i.rev)})),
       queue:queue.filter(i=>!state.hidden.has(i.rev)).map(i=>({...i,until:state.later[i.rev]||0})),
       changes:changes.filter(i=>!state.read.has(i.rev))};
     const sources=Object.fromEntries(order.map(k=>[k,modes[k]==='off'?'已关闭':demo.includes(k)?'示例记录':'未检测到 · 可试选常驻']));
@@ -1716,7 +2038,7 @@ const studioSandbox=(()=>{
       case 'ack':state.hidden.add(r);break;
       case 'seen':for(const rev of body.revs)state.read.add(rev);break;
       case 'later':state.later[r]=tick()+1800;break;
-      case 'undo':delete state.later[r];break;
+      case 'undo':delete state.later[r];state.hidden.delete(r);break;
     }
   }
   // The production renderers still consume the same shapes. Return fresh copies as a server would.
@@ -1724,6 +2046,7 @@ const studioSandbox=(()=>{
     const body=options.body?JSON.parse(options.body):null;
     let value={},text='';
     if(route==='/data')value=snapshot();
+    else if(route==='/history')value=[];
     else if(route==='/looks')value=state.looks;
     else if(route==='/look'){
       if(body.value===null)delete state.looks[body.app];
@@ -1814,21 +2137,36 @@ const studioSandbox=(()=>{
     workbuddy:['WorkBuddy','在「技能 → 添加 → 上传技能」选择原始 ZIP。启用后新开对话。']
   };
   const hostButtons=panel.querySelectorAll('[data-host]'),steps=panel.querySelectorAll('[data-step]');
+  const source=$('draftSource'),consent=$('draftConsent');
   let host='cola',step='start',invalid='';
+  function resetConsent(){consent.checked=false;source.value=''}
+  resetConsent();
+  source.onchange=()=>{consent.checked=false;instruction()};
+  consent.onchange=()=>instruction();
   function instruction(){
     const [tool,hint]=hosts[host],upload=host==='workbuddy';
     hostButtons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.host===host));
     steps.forEach(b=>b.setAttribute('aria-pressed',b.dataset.step===step));
     $('draftGuide').textContent=(/^Win/i.test(navigator.platform)?'Windows · 可双击 start-windows.cmd。 ':'')+hint+' 已能用就跳过安装。';
     copy.textContent='复制给 '+tool;
-    copy.disabled=manual.disabled=step==='save'&&!!invalid;
+    const connect=step==='connect',selected=source.value;
+    if(!connect)resetConsent();
+    $('draftConnect').hidden=!connect;
+    consent.disabled=!connect||!selected;
+    $('draftPermission').textContent=selected?'同意只读取 '+selected+'，生成给 '+tool+' 的指令':'选好来源后再确认';
+    copy.disabled=manual.disabled=connect?(!selected||!consent.checked):step==='save'&&!!invalid;
     const direct=host==='codex'?'$ai-attention':'ai-attention';
     const windows=/^Win/i.test(navigator.platform)||navigator.userAgentData?.platform==='Windows';
     const python=windows?'py -3 -I -B -X utf8':'python3 -I -B';
     const first=direct+'，请用 '+tool+' 带我一步步用自己的余量。先在我的本机确认操作系统，使用原生终端。在技能根目录运行 '+python+' scripts/start.py，沿用或新建个人副本。';
     const privacy='仅用示例，不读会话、不开会，不安装应用或开启自启。';
     const start=first+'保留已有设置，打开完整离线工作台，带我试着处理一件待决定的事，告诉我文件位置和运行结果。'+privacy;
-    if(step==='install'&&!upload){
+    if(connect){
+      $('draftLabel').textContent=copy.disabled?'勾选前不生成指令。本页仍是示例。':'发给 '+tool+'，只接入 '+selected+'。请核对后再发送。';
+      text.value=copy.disabled?'':direct+'，请用 '+tool+' 在本机核对系统与个人副本。我同意余量持续只读取 '+selected+
+        ' 的本机状态、标题和可用额度，包括新版网页、菜单栏和托盘。只在已核验的新版个人副本里运行 '+python+' scripts/start.py --live --no-build --only "'+selected+
+        '"。若只有云端、旧版、旧服务仍在运行或命令失败，停下说明原因，不要扩大范围或强退。核对已连接和 only 字段，区分来源未发现、暂时没任务和读取失败。只报数量、时效和如何恢复，不贴标题、账号或带令牌的地址。不安装、不自启、不派单、不开会。';
+    }else if(step==='install'&&!upload){
       $('draftLabel').textContent='先解压原包，用 '+tool+' 打开 ai-attention 文件夹，再发这段。';
       const check=host==='cola'?'仅在 Cola 提供 $COLA_ACCOUNT_DIR 时执行，缺少时停下，不要猜账号目录。':'请先检查 Codex 与 Antigravity 共用的技能目录。';
       text.value='请在 '+tool+' 检查 ai-attention 是否已能用。已启用就不要重复安装。'+check+
@@ -1845,10 +2183,11 @@ const studioSandbox=(()=>{
       text.value=step==='install'?'我已在 WorkBuddy 上传原始 ZIP。请先确认 ai-attention 已启用，未启用就告诉我下一步，不要重复安装。'+start:start;
     }
     text.scrollTop=0;
-    if(copy.disabled)msg(invalid,true);
+    if(connect&&copy.disabled)msg(selected?'等你确认读取范围。':'请先选一个来源。');
+    else if(copy.disabled)msg(invalid,true);
     else msg('仅复制文字，不会自动执行。');
   }
-  hostButtons.forEach(b=>b.onclick=()=>{host=b.dataset.host;instruction()});
+  hostButtons.forEach(b=>b.onclick=()=>{host=b.dataset.host;resetConsent();instruction()});
   steps.forEach(b=>b.onclick=()=>{step=b.dataset.step;instruction()});
   function refreshDraft(){
     const n=name.value.trim(),m=time.valueAsNumber,c=color.value.toUpperCase();
@@ -1882,7 +2221,8 @@ const studioSandbox=(()=>{
   toggle.onclick=()=>{
     panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',!panel.hidden);
     toggle.textContent=panel.hidden?'改成我的':'收起试搭';
-    if(!panel.hidden){
+    if(panel.hidden){resetConsent();instruction()}
+    else{
       $('offlineGuide').querySelector('details').open=false;
       if(!drafted){drafted=true;fill(original,'own')}
     }

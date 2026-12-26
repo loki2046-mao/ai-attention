@@ -109,7 +109,7 @@ def custom(disabled):
             yield p.stem,None
 
 ADAPTERS={'Antigravity':(ag,'会话状态'),'WorkBuddy':(wb,'会话索引'),'ZCode':(zcode,'最近结果'),'豆包工作':(doubao,'仅执行快照')}
-def append(items,sources,now,row,disabled=()):
+def append(items,sources,now,row,disabled=(),*,custom_sources=True):
     for name,(fn,mode) in ADAPTERS.items():
         if name in disabled:
             sources[name]="已关闭"
@@ -130,7 +130,8 @@ def append(items,sources,now,row,disabled=()):
                 items.append(row(name,ident,title,state,ts))
         except (sqlite3.Error,OSError,TypeError,KeyError,AttributeError,ValueError):
             sources[name]='未找到或不可读'
-    reserved={name.casefold() for name in sources} | {'__proto__','constructor','prototype','会议室'}
+    if not custom_sources:return
+    reserved={name.casefold() for name in sources} | {'__proto__','constructor','prototype','会议室','_yuliang_source_limit_v1'}
     for app,records in custom(disabled):
         if app.casefold() in reserved or not app.strip():continue
         if records is None:

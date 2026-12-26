@@ -49,10 +49,19 @@ struct Reminder: Decodable, Identifiable {
     let at, until: Double
     let managed, meeting: Bool
     let needsKind: String?
+    var meetingId: String?
+    var seen: Bool?
+    var expiresAt: Double?
+    var destination: String {
+        guard meeting else {return "attention"}
+        guard let mid=meetingId,mid.range(of: #"^[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$"#,options:.regularExpression) != nil else {return "room"}
+        return "meeting-"+mid
+    }
     func matches(_ w: Work) -> Bool { w.id == id && w.app == app && w.managed == managed }
 }
 struct Ledger: Decodable {
     let queue,changes:[Reminder]
+    var unresolved:[Reminder]?
     let focus:Double
 }
 struct WindowQuota: Decodable, Identifiable {
@@ -74,13 +83,14 @@ struct Board: Decodable {
     var quotas:[Provider]?
     var paused:Bool?
     var meetingStage:String?
+    var only:String?
     var all:[Work] { managed + items }
     func alarms(_ now: Double) -> [Reminder] {
         attention.queue.filter { $0.kind == "decision" && $0.until <= now }.sorted { $0.at < $1.at }
     }
     var limited:[String] {
         sources.filter { entry in
-            ["未获","不可读","已过期"].contains { entry.value.contains($0) }
+            (only==entry.key && ["未发现","暂无","已关闭","未检测到","无记录"].contains {entry.value.contains($0)}) || ["未获","不可读","已过期"].contains { entry.value.contains($0) }
         }.map(\.key).sorted()
     }
     var active:[Work] { all.filter(\.active) }

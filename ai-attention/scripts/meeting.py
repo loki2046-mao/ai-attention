@@ -1,5 +1,5 @@
 """One local meeting. A shared dispatch gate, no automatic retries."""
-import base64, copy, json, os, secrets, subprocess, tempfile, threading, time
+import base64, copy, heapq, json, os, re, secrets, stat, subprocess, tempfile, threading, time
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
@@ -11,28 +11,149 @@ changed = threading.Condition(lock)
 active = False
 paused = False
 state = {}
-try:
-    last = max(store.glob('*.json'), key=lambda f: f.stat().st_mtime)
-    saved = json.loads(last.read_text(encoding='utf8'))
-    if isinstance(saved, dict) and saved.get('stage') in ('已交付', '未完成', '已停止'):
-        state = saved
-except (ValueError, OSError):
-    pass
+# Importing the controller must not inspect any user's files. History is read
+# only on request. Cache counts and statuses, never topics or model replies.
+_ID = re.compile(r'[0-9]{8}-[0-9]{6}-[0-9a-f]{6}')
+_END = {'已交付':'done', '未完成':'failed', '已停止':'stopped'}
+_MAX_FILE = 512 * 1024
+_cache = {}
+
+
+def _recent(limit):
+    def candidates():
+        if store.is_symlink():
+            return
+        for file in store.glob('*.json'):
+            if not _ID.fullmatch(file.stem) or (active and file.stem == state.get('id')):
+                continue
+            try:
+                s = file.lstat()
+            except OSError:
+                continue
+            yield s.st_mtime_ns, file.stem, (s.st_ino, s.st_ctime_ns, s.st_size, s.st_nlink)
+    return heapq.nlargest(limit, candidates())
+
+
+def _read(mid):
+    """Strictly local, bounded, read-only. No dispatch, edits or recovery writes."""
+    if not isinstance(mid, str) or not _ID.fullmatch(mid) or store.is_symlink():
+        raise ValueError
+    path = store / (mid + '.json')
+    if active and state.get('id') == mid:
+        raise ValueError
+    try:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > _MAX_FILE:
+            raise ValueError
+        with path.open('rb') as f:
+            if not os.path.samestat(info, os.fstat(f.fileno())):
+                raise ValueError
+            data = f.read(_MAX_FILE + 1)
+        if len(data)>_MAX_FILE:
+            raise ValueError
+        m = json.loads(data.decode('utf8'))
+        if not isinstance(m,dict) or m.get('id')!=mid or not isinstance(m.get('topic'),str):
+            raise ValueError
+        result = dict(id=mid, archived=True, running=False, paused=False, stopping=False, closing=False,
+                      at=int(info.st_mtime), tracking=m.get('tracking')==1)
+        for k in ('topic','lead','plan','first','second','final','error','reason'):
+            if k in m:
+                if not isinstance(m[k],str):raise ValueError
+                m[k].encode('utf8')
+                result[k]=m[k]
+        result.setdefault('lead','负责人')
+        for k in ('calls','maxCalls','round','rounds','materialChars','imageCount'):
+            v=m.get(k)
+            if v is not None and (type(v)!=int or not 0<=v<=12000):raise ValueError
+            result[k]=v or 0
+        members=m.get('members',[])
+        turns=m.get('turns',[])
+        if (not isinstance(members,list) or len(members)>2 or not all(isinstance(a,str) for a in members)
+                or not isinstance(turns,list) or len(turns)>7):
+            raise ValueError
+        result.update(members=members,mode='dialogue' if m.get('mode')=='dialogue' else 'parallel',
+                      turns=[],fullRounds=m.get('fullRounds') is True)
+        for t in turns:
+            if (not isinstance(t,dict) or t.get('role') not in ('draft','review','revision')
+                    or not isinstance(t.get('text'),str) or not isinstance(t.get('author'),str)
+                    or type(t.get('round'))!=int or not 0<=t['round']<=3):
+                raise ValueError
+            result['turns'].append(dict(role=t['role'],author=t['author'],text=t['text'],
+                                        round=t['round'],accepted=t.get('accepted') is True))
+        # Surrogate escapes are valid JSON but cannot be sent as UTF-8.
+        json.dumps([members,result['turns']],ensure_ascii=False).encode('utf8')
+        stage=m.get('stage')
+        if not isinstance(stage,str) or stage not in _END or m.get('phase',_END[stage])!=_END[stage]:
+            result.update(stage='未完成',phase='failed',interrupted=True,
+                          error='未记录会议结束。请先核对原服务或客户端的结果，余量不会自动重发。')
+        else:
+            result.update(stage=stage,phase=_END[stage])
+            if result['phase']=='failed' and not result.get('error'):
+                result['error']='上次会议未完成，请核对已收到的发言。'
+            if result['phase']=='done' and not result.get('final','').strip():
+                result.update(stage='未完成',phase='failed',error='缺少负责人汇总，请核对已保存的发言。')
+        from attention import decision_field
+        result['decision']=decision_field(result) if result['phase']=='done' else None
+        return result
+    except (OSError, ValueError, RecursionError):
+        raise ValueError('会议记录不可用') from None
+
+
+def detail(mid):
+    with lock:
+        return _read(mid)
+
+
+def _unavailable(mid):
+    return dict(id=mid,stage='记录不可用',phase='failed',unavailable=True,topic='会议记录不可用',
+                lead='—',members=[],turns=[],error='记录已损坏、格式不兼容或无法读取。原文件未改动。')
+
+
+def history():
+    """Most recent 30 saved meetings, excluding this process's active meeting."""
+    with lock:
+        summaries=[]
+        cache={}
+        for stamp,mid,signature in _recent(30):
+            key=(str(store),mid,stamp,signature)
+            meta=_cache.get(key)
+            if meta is None:
+                try:m=_read(mid)
+                except ValueError:m=_unavailable(mid)
+                meta=dict(id=mid,at=stamp//1_000_000_000,stage=m['stage'],phase=m['phase'],
+                          needs=bool(m.get('decision')),tracking=bool(m.get('tracking')),
+                          interrupted=bool(m.get('interrupted')),unavailable=bool(m.get('unavailable')),
+                          verify=m['phase']=='failed' or (m['phase']=='done' and m['decision'] is None))
+            if not meta['unavailable']:cache[key]=meta
+            summaries.append(meta.copy())
+        _cache.clear()
+        _cache.update(cache)
+        return summaries
 
 
 def current():
     with lock:
-        return dict(copy.deepcopy(state), running=active, paused=paused)
+        result=copy.deepcopy(state)
+        if not result:
+            for _,mid,_ in _recent(1):
+                try:result=_read(mid)
+                except ValueError:result=_unavailable(mid)
+        return dict(result, running=active, paused=paused)
 
 
 def record(**fields):
     with lock:
-        state.update(fields)
         path = store / (state['id'] + '.json')
-        tmp = path.with_suffix('.tmp')
-        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as f:
-            json.dump(state, f, ensure_ascii=False)
-        tmp.replace(path)
+        if store.is_symlink():raise OSError('记录目录不可用')
+        fd,name=tempfile.mkstemp(dir=store,suffix='.tmp')
+        tmp=Path(name)
+        try:
+            with os.fdopen(fd,'w',encoding='utf8') as f:
+                json.dump(dict(state,**fields),f,ensure_ascii=False)
+            tmp.replace(path)
+            state.update(fields)
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 def dispatch(pause):
@@ -100,15 +221,20 @@ def start(topic, lead, mode='parallel', rounds=None, author=None, *, materials='
     elif rounds is not None or author is not None or materials or images is not None or fullRounds:
         raise ValueError
     with changed:
-        if active or paused:
+        if active or paused or store.is_symlink():
             raise ValueError
         store.mkdir(parents=True, exist_ok=True, mode=0o700)
-        state = dict(id=time.strftime('%Y%m%d-%H%M%S')+'-'+secrets.token_hex(3),
+        previous=state
+        state = dict(id=time.strftime('%Y%m%d-%H%M%S')+'-'+secrets.token_hex(3),tracking=1,
                      topic=topic.strip(), lead=lead, members=members, mode=mode,
                      fullRounds=fullRounds, materialChars=len(materials), imageCount=len(pics),
                      rounds=rounds, calls=0, maxCalls=3+2*rounds if rounds else 4,
                      phase='plan', round=0, turns=[], closing=False, stopping=False)
-        record(stage='负责人分工')
+        try:
+            record(stage='负责人分工')
+        except OSError:
+            state=previous
+            raise ValueError('无法保存会议，未派发') from None
         _materials, _images = materials, pics
         active = True
         try:
@@ -157,9 +283,9 @@ def ask(name,task):
             reason=next((x for x in ('quota','limit','timeout','unauthorized','unsupported','login','connection','permission','model') if failed and x in r.stderr.lower()),'无有效文本')
             raise ValueError(name+' 未返回结果 · '+reason)
         reply=reply.strip()
-        if len(reply)>2400 and state.get('mode')=='dialogue':
+        if len(reply)>2400:
             raise ValueError(name+' 的回复超过 2400 字，已停止，避免转发不完整的意见。')
-        return reply[:2400]
+        return reply
 
 class Stopped(Exception):
     pass
@@ -294,6 +420,10 @@ def run():
             if state.get('stopping'):
                 outcome = dict(phase='stopped', stage='已停止')
             record(**outcome, closing=False, stopping=False)
+        except (OSError,UnicodeError):
+            state.update(outcome)
+            state.update(phase='failed',stage='未完成',unsaved=True,closing=False,stopping=False,
+                         error='未能保存最后的记录。请在发起新会议或退出前核对当前结果，余量不会自动重发。')
         finally:
             _materials, _images = '', ()
             active = False

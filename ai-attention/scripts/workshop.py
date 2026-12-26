@@ -3,9 +3,11 @@ from pathlib import Path
 import argparse, json, os, plistlib, re, shutil, subprocess, sys, tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
+if str(ROOT/'scripts') not in sys.path:sys.path.insert(0,str(ROOT/'scripts'))
+PYTHON=[sys.executable,'-I','-B','-X','utf8']
 STATE='.yuliang-workshop.json'
 DEFAULT={'name':'余量','accent':'#087C6A','minutes':45,'hide_quota':False}
-FILES=['SKILL.md','agents/openai.yaml','assets/index.html','assets/office.png','余量.command','会议室.command','开始使用.command','scripts/sidebar.swift','references/build-your-tray.md','references/clients.md']
+FILES=['SKILL.md','agents/openai.yaml','assets/index.html','assets/office.png','余量.command','会议室.command','开始使用.command','scripts/sidebar.swift','references/build-your-tray.md','references/clients.md','references/sources.md']
 FILES+=['scripts/'+x+'.py' for x in 'attention collect discover extra launch meeting meeting_vision panel seats usage quotas zquota local_quota tray demo doctor workshop rehearse preview studio start hosts'.split()]
 FILES+=['scripts/studio.js','start-windows.cmd','scripts/Tray.cs','scripts/winhost.py','scripts/selfcheck.py','references/windows.md']
 FILES+=['macos/'+x for x in 'Info.plist README.md build.sh install.sh launch-panel.zsh test.py'.split()]
@@ -70,6 +72,9 @@ def save(root,old,current,history):
         for p,(_,text) in edits.items():
             atomic(p,text)
             done.append(p)
+        if (root/'先点这里.html').exists() or (root/'先点这里.html').is_symlink():
+            import start
+            start.write_sample(root)
     except BaseException:
         for p in reversed(done):
             if edits[p][0] is not None:atomic(p,edits[p][0])
@@ -90,13 +95,17 @@ def init(dest,config):
     rules=dest/'references/my-version.md'
     rules.write_text('# 我的余量\n\n这里只记我主动指定的使用习惯和验收标准。不要写对话原文、凭据或临时链接。\n\n## 哪件事最想省掉\n\n## 什么情况才需要我\n\n## 我会怎样验证\n',encoding='utf8')
     save(dest,DEFAULT,config,[] if config==DEFAULT else [DEFAULT])
+    import start
+    start.stamp_release(dest)
     print('个人副本已创建，原版保留。下一步进入',dest)
-    print('个人规则在 references/my-version.md。先运行 python3 -I -B scripts/workshop.py test')
+    py='py -3' if sys.platform=='win32' else 'python3'
+    print(f'个人规则在 references/my-version.md。先运行 {py} -I -B -X utf8 scripts/workshop.py test')
 def test(cfg):
     html=file(ROOT,'assets/index.html').read_text(encoding='utf8')
     require(html==render_console(html,cfg),'工作台没有同步个人设置，请先检查个人副本。')
-    subprocess.run([sys.executable,'-B','scripts/demo.py'],cwd=ROOT,check=True)
-    subprocess.run([sys.executable,'-I','-B','scripts/rehearse.py'],cwd=ROOT,check=True)
+    # demo imports sibling modules. Keep its script directory but exclude user site and Python overrides.
+    subprocess.run([sys.executable,'-E','-s','-B','-X','utf8','scripts/demo.py'],cwd=ROOT,check=True)
+    subprocess.run([*PYTHON,'scripts/rehearse.py'],cwd=ROOT,check=True)
     # Exercise the actual duration. Do not even import the ledger in the owner's environment.
     with tempfile.TemporaryDirectory() as tmp:
         code="""import sys, pathlib
@@ -109,7 +118,7 @@ assert s['focus']-s['since']==60*int(sys.argv[2])
 attention.action({'cmd':'return'})
 assert not attention.read()['focus']
 """
-        subprocess.run([sys.executable,'-I','-B','-c',code,tmp,str(cfg['minutes'])],cwd=ROOT,env={**{k:v for k,v in os.environ.items() if k in ('SYSTEMROOT','WINDIR','TEMP','TMP')},'HOME':tmp,'USERPROFILE':tmp,'PATH':os.defpath},check=True)
+        subprocess.run([*PYTHON,'-c',code,tmp,str(cfg['minutes'])],cwd=ROOT,env={**{k:v for k,v in os.environ.items() if k in ('SYSTEMROOT','WINDIR','TEMP','TMP')},'HOME':tmp,'USERPROFILE':tmp,'PATH':os.defpath},check=True)
     print('实测专注时长',cfg['minutes'],'分钟，计时、网页和菜单栏文案一致。未打开真实工作台。')
 def build(cfg):
     if sys.platform=='win32':
@@ -164,5 +173,5 @@ def cli():
         args=['--name='+cfg['name'],'--accent='+cfg['accent'],'--minutes',str(cfg['minutes']),'--out',a.out]
         if cfg['hide_quota']:args.append('--hide-quota')
         if a.writing:args.append('--writing')
-        subprocess.run([sys.executable,'-I','-B','scripts/preview.py',*args],cwd=ROOT,check=True)
+        subprocess.run([*PYTHON,'scripts/preview.py',*args],cwd=ROOT,check=True)
 if __name__=='__main__':cli()

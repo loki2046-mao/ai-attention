@@ -4,6 +4,7 @@ from pathlib import Path
 
 jobs={}
 finished=('completed','cancelled','failed','uncertain')
+DECISION_SECONDS=3600
 def live():
     return any(j.state not in finished for j in jobs.values())
 def view():
@@ -40,14 +41,20 @@ class Seat:
     def update(self,state,msg):
         with self.lock:
             self.state=state;self.message=msg;self.rev=secrets.token_hex(10);self.at=int(time.time())
-            self.deadline=time.monotonic()+(3600 if state in ('waiting','review') else 30 if state=='stopping' else 300)
+            choice=state in ('waiting','review')
+            self.expires_at=self.at+DECISION_SECONDS if choice else None
+            self.deadline=time.monotonic()+(DECISION_SECONDS if choice else 30 if state=='stopping' else 300)
             if state in finished:
                 self.gate=None;self.interrupt=None;self.evidence=''
     def snapshot(self):
         with self.lock:
-            return dict(id=self.id,rev=self.rev,state=self.state,at=self.at,app=self.name,title=self.topic,
+            # A refresh can beat the worker's next timeout check, especially after wake.
+            if self.expires_at is not None:self.expire()
+            result=dict(id=self.id,rev=self.rev,state=self.state,at=self.at,app=self.name,title=self.topic,
               question=self.message,choices=self.options if self.state=='waiting' else [],
               answer=self.output,signal=self.evidence,mode=self.mode)
+            if self.expires_at is not None:result['expiresAt']=self.expires_at
+            return result
     def write(self,data):
         try:
             self.p.stdin.write((json.dumps(dict(data,jsonrpc='2.0'),ensure_ascii=False)+'\n').encode())
@@ -61,8 +68,9 @@ class Seat:
                 self.update('uncertain','连接已断开，未收到中断回执' if self.state=='stopping' else '连接已断开，未确认本轮结果')
     def expire(self):
         with self.lock:
-            if self.state in finished or time.monotonic()<self.deadline:return
-            if self.state=='review':self.update('cancelled','等待已超时，未派发下一轮')
+            if self.state in finished:return
+            if time.monotonic()<self.deadline and (self.expires_at is None or time.time()<self.expires_at):return
+            if self.state=='review':self.update('failed','方案确认已超时，保留本轮方案，未派发下一轮')
             elif self.state=='waiting':self.update('uncertain','等待回答已过期，未收到本轮结束回执')
             elif self.state=='stopping':self.update('uncertain','中断请求超时，未收到中断回执')
             else:self.update('uncertain','等待本轮结果超时，未确认任务状态')
@@ -169,6 +177,7 @@ class Seat:
             self.update('waiting',self.question)
         return True
     def handle(self,m):
+        if self.expires_at is not None:self.expire()
         if self.state in finished:return
         method=m.get('method');p=m.get('params') or {}
         if self.codex:

@@ -33,6 +33,7 @@ const studioSandbox=(()=>{
         kind:'decision',title:state.meeting.decision,at:state.meeting.at});
     const changes=items.filter(i=>i.state==='new').map(i=>({...i,kind:'new',rev:i.id,at:i.ts}));
     const attention={focus:state.focus,since:state.since,
+      unresolved:queue.map(i=>({...i,until:state.later[i.rev]||0,seen:state.hidden.has(i.rev)})),
       queue:queue.filter(i=>!state.hidden.has(i.rev)).map(i=>({...i,until:state.later[i.rev]||0})),
       changes:changes.filter(i=>!state.read.has(i.rev))};
     const sources=Object.fromEntries(order.map(k=>[k,modes[k]==='off'?'已关闭':demo.includes(k)?'示例记录':'未检测到 · 可试选常驻']));
@@ -77,7 +78,7 @@ const studioSandbox=(()=>{
       case 'ack':state.hidden.add(r);break;
       case 'seen':for(const rev of body.revs)state.read.add(rev);break;
       case 'later':state.later[r]=tick()+1800;break;
-      case 'undo':delete state.later[r];break;
+      case 'undo':delete state.later[r];state.hidden.delete(r);break;
     }
   }
   // The production renderers still consume the same shapes. Return fresh copies as a server would.
@@ -85,6 +86,7 @@ const studioSandbox=(()=>{
     const body=options.body?JSON.parse(options.body):null;
     let value={},text='';
     if(route==='/data')value=snapshot();
+    else if(route==='/history')value=[];
     else if(route==='/looks')value=state.looks;
     else if(route==='/look'){
       if(body.value===null)delete state.looks[body.app];
@@ -175,21 +177,36 @@ const studioSandbox=(()=>{
     workbuddy:['WorkBuddy','在「技能 → 添加 → 上传技能」选择原始 ZIP。启用后新开对话。']
   };
   const hostButtons=panel.querySelectorAll('[data-host]'),steps=panel.querySelectorAll('[data-step]');
+  const source=$('draftSource'),consent=$('draftConsent');
   let host='cola',step='start',invalid='';
+  function resetConsent(){consent.checked=false;source.value=''}
+  resetConsent();
+  source.onchange=()=>{consent.checked=false;instruction()};
+  consent.onchange=()=>instruction();
   function instruction(){
     const [tool,hint]=hosts[host],upload=host==='workbuddy';
     hostButtons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.host===host));
     steps.forEach(b=>b.setAttribute('aria-pressed',b.dataset.step===step));
     $('draftGuide').textContent=(/^Win/i.test(navigator.platform)?'Windows · 可双击 start-windows.cmd。 ':'')+hint+' 已能用就跳过安装。';
     copy.textContent='复制给 '+tool;
-    copy.disabled=manual.disabled=step==='save'&&!!invalid;
+    const connect=step==='connect',selected=source.value;
+    if(!connect)resetConsent();
+    $('draftConnect').hidden=!connect;
+    consent.disabled=!connect||!selected;
+    $('draftPermission').textContent=selected?'同意只读取 '+selected+'，生成给 '+tool+' 的指令':'选好来源后再确认';
+    copy.disabled=manual.disabled=connect?(!selected||!consent.checked):step==='save'&&!!invalid;
     const direct=host==='codex'?'$ai-attention':'ai-attention';
     const windows=/^Win/i.test(navigator.platform)||navigator.userAgentData?.platform==='Windows';
     const python=windows?'py -3 -I -B -X utf8':'python3 -I -B';
     const first=direct+'，请用 '+tool+' 带我一步步用自己的余量。先在我的本机确认操作系统，使用原生终端。在技能根目录运行 '+python+' scripts/start.py，沿用或新建个人副本。';
     const privacy='仅用示例，不读会话、不开会，不安装应用或开启自启。';
     const start=first+'保留已有设置，打开完整离线工作台，带我试着处理一件待决定的事，告诉我文件位置和运行结果。'+privacy;
-    if(step==='install'&&!upload){
+    if(connect){
+      $('draftLabel').textContent=copy.disabled?'勾选前不生成指令。本页仍是示例。':'发给 '+tool+'，只接入 '+selected+'。请核对后再发送。';
+      text.value=copy.disabled?'':direct+'，请用 '+tool+' 在本机核对系统与个人副本。我同意余量持续只读取 '+selected+
+        ' 的本机状态、标题和可用额度，包括新版网页、菜单栏和托盘。只在已核验的新版个人副本里运行 '+python+' scripts/start.py --live --no-build --only "'+selected+
+        '"。若只有云端、旧版、旧服务仍在运行或命令失败，停下说明原因，不要扩大范围或强退。核对已连接和 only 字段，区分来源未发现、暂时没任务和读取失败。只报数量、时效和如何恢复，不贴标题、账号或带令牌的地址。不安装、不自启、不派单、不开会。';
+    }else if(step==='install'&&!upload){
       $('draftLabel').textContent='先解压原包，用 '+tool+' 打开 ai-attention 文件夹，再发这段。';
       const check=host==='cola'?'仅在 Cola 提供 $COLA_ACCOUNT_DIR 时执行，缺少时停下，不要猜账号目录。':'请先检查 Codex 与 Antigravity 共用的技能目录。';
       text.value='请在 '+tool+' 检查 ai-attention 是否已能用。已启用就不要重复安装。'+check+
@@ -206,10 +223,11 @@ const studioSandbox=(()=>{
       text.value=step==='install'?'我已在 WorkBuddy 上传原始 ZIP。请先确认 ai-attention 已启用，未启用就告诉我下一步，不要重复安装。'+start:start;
     }
     text.scrollTop=0;
-    if(copy.disabled)msg(invalid,true);
+    if(connect&&copy.disabled)msg(selected?'等你确认读取范围。':'请先选一个来源。');
+    else if(copy.disabled)msg(invalid,true);
     else msg('仅复制文字，不会自动执行。');
   }
-  hostButtons.forEach(b=>b.onclick=()=>{host=b.dataset.host;instruction()});
+  hostButtons.forEach(b=>b.onclick=()=>{host=b.dataset.host;resetConsent();instruction()});
   steps.forEach(b=>b.onclick=()=>{step=b.dataset.step;instruction()});
   function refreshDraft(){
     const n=name.value.trim(),m=time.valueAsNumber,c=color.value.toUpperCase();
@@ -243,7 +261,8 @@ const studioSandbox=(()=>{
   toggle.onclick=()=>{
     panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',!panel.hidden);
     toggle.textContent=panel.hidden?'改成我的':'收起试搭';
-    if(!panel.hidden){
+    if(panel.hidden){resetConsent();instruction()}
+    else{
       $('offlineGuide').querySelector('details').open=false;
       if(!drafted){drafted=true;fill(original,'own')}
     }

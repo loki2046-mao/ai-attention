@@ -151,18 +151,81 @@ def merge(items,app,labels,*,sidebar_only=False,roster_ids=None):
             elif not found and (state=='busy' or sidebar_only or matched):
                 items.append(dict(signal,state=state))
 
-def preferences():
+SINGLE = ('Codex','Cola','Antigravity','WorkBuddy','Gemini','Grok Bot')
+SCOPED = '_yuliang_source_limit_v1'
+
+
+class InvalidSources(ValueError):
+    """Never interpret a failed settings read as consent to scan all sources."""
+
+
+def source_policy():
+    path=HOME/'.ai-attention/disabled.json'
     try:
-        d=json.loads((HOME/'.ai-attention/disabled.json').read_text(encoding='utf8'))
-        if isinstance(d,list):return {k for k in d if isinstance(k,str)},set()
-        if isinstance(d,dict):
-            return ({k for k,v in d.items() if v=='off'},{k for k,v in d.items() if v=='pin'})
-    except (ValueError,OSError):pass
-    return set(),set()
+        if path.is_symlink():raise InvalidSources
+        config=json.loads(path.read_text(encoding='utf8'))
+        if isinstance(config,list) and all(isinstance(k,str) for k in config):
+            config=dict.fromkeys(config,'off')
+        if not isinstance(config,dict):raise InvalidSources
+        if SCOPED in config and not config[SCOPED]:raise InvalidSources
+        policy=config.pop(SCOPED,{})
+        if not isinstance(policy,dict):raise InvalidSources
+        if policy:
+            if set(policy)!={'only','previous'} or policy['only'] not in SINGLE:raise InvalidSources
+            if not isinstance(policy['previous'],dict) or SCOPED in policy['previous']:raise InvalidSources
+        for modes in (config,policy.get('previous',{})):
+            if any(v not in ('pin','off','auto') for v in modes.values()):raise InvalidSources
+        return config,policy
+    except FileNotFoundError:return {},{}
+    except (ValueError,RecursionError,OSError):
+        raise InvalidSources('disabled.json 无法读取，已停止采集。请先备份并修复来源设置。') from None
+
+
+def only_source():
+    return source_policy()[1].get('only')
+
+
+def excluded(only):
+    import discover,extra
+    return {*SINGLE,*discover.LOGS,*extra.ADAPTERS,'OpenCode'}-{only}
+
+
+def preferences():
+    modes,policy=source_policy()
+    off={k for k,v in modes.items() if v=='off'}
+    if policy:off.update(excluded(policy['only']))
+    return off,{k for k,v in modes.items() if v=='pin'}-off
+
+
+def save_policy(*,only=None,restore=False,changes=None):
+    # Called only by the registry owner before serving or under the sources lock.
+    from tempfile import NamedTemporaryFile
+    modes,policy=source_policy()
+    if only is not None:
+        if only not in SINGLE or restore:raise InvalidSources
+        policy={'only':only,'previous':policy.get('previous',modes)}
+        modes={**dict.fromkeys(excluded(only)|set(policy['previous'])|set(modes),'off'),only:'pin'}
+    elif restore:
+        if not policy:raise InvalidSources('当前没有单来源限制。')
+        modes,policy=policy['previous'],{}
+    else:
+        if not changes or SCOPED in changes or (policy and set(changes)!={policy['only']}):raise InvalidSources
+        if any(v not in ('pin','off','auto') for v in changes.values()):raise InvalidSources
+        modes.update(changes)
+    data={k:v for k,v in modes.items() if v!='auto'}
+    if policy:data[SCOPED]=policy
+    folder=HOME/'.ai-attention'
+    folder.mkdir(mode=0o700,exist_ok=True)
+    with NamedTemporaryFile(dir=folder,delete=False,mode='w',encoding='utf8') as f:
+        json.dump(data,f)
+    try:os.replace(f.name,folder/'disabled.json')
+    finally:Path(f.name).unlink(missing_ok=True)
+
 
 def snapshot():
     TARGETS.clear()
     disabled,pinned=preferences()
+    only=only_source()
     now=time.time()
     items=[]
     sources={}
@@ -185,7 +248,7 @@ def snapshot():
         except FileNotFoundError:sources['Grok Bot']='未发现名单'
         except (OSError,ValueError,TypeError,KeyError):sources['Grok Bot']='名单不可读'
     try:
-        if os.name=='nt':raise OSError
+        if os.name=='nt' or {'Gemini','Grok Bot'}<=disabled:raise OSError
         res=subprocess.run(['/usr/bin/swift',str(Path(__file__).with_name('sidebar.swift')),*sorted(disabled & {'Gemini','Grok Bot'})],capture_output=True,timeout=9,check=True)
         sidebar=json.loads(res.stdout)
     except (subprocess.SubprocessError,OSError,ValueError): sidebar={}
@@ -203,11 +266,14 @@ def snapshot():
     import discover
     discover.append(items,sources,now,row,disabled)
     from extra import append
-    append(items,sources,now,row,disabled)
+    append(items,sources,now,row,disabled,custom_sources=not only)
     for name in (disabled|pinned)-sources.keys():
         sources[name]='已关闭' if name in disabled else '未发现'
+    if only:
+        sources={only:sources[only]}
+        pinned={only}
     modes={k:('off' if k in disabled else 'pin' if k in pinned else 'auto') for k in sources}
-    return dict(at=int(now),items=items,sources=sources,modes=modes,visible=discover.visibility(sources,items,pinned))
+    return dict(only=only,at=int(now),items=items,sources=sources,modes=modes,visible=discover.visibility(sources,items,pinned))
 
 if __name__=='__main__':
     s=snapshot()

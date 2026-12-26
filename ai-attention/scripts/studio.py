@@ -29,6 +29,10 @@ STRIP = """
 #studioDraft .draftChoices button:hover{background:#fff9}
 #studioDraft .draftChoices button[aria-pressed=true]{background:white;color:#132f4c;box-shadow:0 1px 3px #154a7733}
 #studioDraft .draftChoices button[aria-pressed=true]:before{content:'';display:inline-block;width:7px;height:7px;background:#087c6a;border-radius:50%;vertical-align:2px;margin-right:5px}
+#draftConnect{margin-top:10px;padding:10px 12px;border:1px solid #a9cadb;border-radius:12px;background:white;font-size:13px}
+#draftConnect label{display:flex;gap:8px;align-items:center;margin:0;padding:0;border:0;color:#153751}
+#draftConnect select{background:#f1f8ff;color:#153751;padding:6px;border:1px solid #92acbf;border-radius:8px;font:inherit;max-width:100%}
+#draftConnect input{flex:none}#draftConnect p{color:#354e63}
 #studioDraft #draftGuide{font-size:13px;color:#294b66;overflow-wrap:anywhere}
 #studioDraft .draftActions{margin-top:6px}
 #studioDraft .draftSide{min-width:0}
@@ -63,16 +67,15 @@ dialog[open]::before{content:"离线示例 · 仅在当前页面试用";display:
 </style>
 <section id="offlineGuide" aria-label="离线工作台说明"><div>
 <b>离线工作台 · 示例数据</b><span>不读会话，不调用模型。刷新页面后还原。</span>
-<button id="studioSolo" type="button" aria-pressed="false">只看一个 AI</button>
+<button id="studioSolo" title="仅筛选示例中的 Codex，不改变真实来源" type="button" aria-pressed="false">只看一个 AI</button>
 <button id="studioMine" type="button" aria-controls="studioDraft" aria-expanded="false">改成我的</button>
 <details><summary>怎么用自己的任务？</summary>
-<p>这是可点的示例。要接入自己的任务，在能执行本机命令的助手里按需说下面一句。</p>
-<p class="cue">用 ai-attention 打开我电脑上的真实工作台，先告诉我能读到哪些状态，不要发起任务或会议。</p>
-<p class="cue">请识别本机系统，Mac 用菜单栏，Windows 用系统托盘。先检查条件，不要开启登录启动。</p>
-<p>工作台需要本机运行服务。真实会议还需要可用的模型、订阅和额度，请先核实费用。示例页没有安装或启用这些功能。</p>
+<p>「只看一个 AI」用 Codex 举例。点「改成我的」选帮你搭工作台的工具，先试「开始使用」。装好技能或保存设置后，仍然看到的是示例。</p>
+<p>想看自己的任务，再选「只接一个 AI」指定读取来源。比如请 WorkBuddy 搭面板，只接 Codex。助手须能在这台电脑上运行命令。</p>
+<p>单来源模式会保留到你主动恢复，期间不能开会。真实会议需要额外的模型、订阅和额度，另行确认后再发起。</p>
 </details></div>
 <section id="studioDraft" aria-label="试搭个人工作台" hidden>
-<div class="draftRow"><b>你在哪儿用余量？</b>
+<div class="draftRow"><b>找哪个工具帮你搭？</b>
 <div class="draftChoices" id="draftHosts" role="group" aria-label="选择工具">
 <button type="button" data-host="cola" aria-pressed="true">Cola</button>
 <button type="button" data-host="codex" aria-pressed="false">Codex</button>
@@ -99,7 +102,19 @@ dialog[open]::before{content:"离线示例 · 仅在当前页面试用";display:
 <button type="button" data-step="install" aria-pressed="false">首次安装</button>
 <button type="button" data-step="start" aria-pressed="true">开始使用</button>
 <button type="button" data-step="save" aria-pressed="false">保存设置</button>
-</div><label for="draftText" id="draftLabel">复制到所选工具的对话里</label>
+<button type="button" data-step="connect" aria-pressed="false">只接一个 AI</button>
+</div>
+<div id="draftConnect" hidden>
+<label>允许读取哪一个？
+<select id="draftSource" autocomplete="off">
+<option value="">请选择来源</option>
+<option>Codex</option><option>Cola</option><option>Antigravity</option><option>WorkBuddy</option><option>Gemini</option><option>Grok Bot</option>
+</select></label>
+<p>仅在本机读取该来源的索引、日志、缓存或可见侧栏，显示任务状态、标题和可用额度。范围持续用于新版网页、菜单栏和托盘，期间不能开会。请先等已有任务结束并退出旧版。旧版不识别此限制。</p>
+<p>想恢复时告诉助手「恢复第一次限定前的来源」。之前没设置过会恢复默认多来源，需另行同意。</p>
+<label><input type="checkbox" id="draftConsent" autocomplete="off" disabled><span id="draftPermission">选好来源后再确认</span></label>
+</div>
+<label for="draftText" id="draftLabel">复制到所选工具的对话里</label>
 <textarea readonly id="draftText" autocomplete="off" spellcheck="false"></textarea>
 <div class="draftRow draftActions"><button type="button" id="studioCopy">复制指令</button><button type="button" id="draftSelect">选中全文</button>
 <span id="draftInfo" role="status">只复制文字，不自动接入或安装。</span></div>

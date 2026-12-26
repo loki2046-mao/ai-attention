@@ -57,18 +57,20 @@ if run_start --no-open --project-file "$receipt"; then
     built=1
 else
     result=$?
-    fallback
     if (( result != 2 )); then
+        fallback
         print -r -- '请按上面的提示核对项目和解压内容。原有文件已保留。'
         stop_here "$result"
     fi
     print -r -- '只用网页不需要编译。要用菜单栏，需 macOS 14+ 和 Xcode 15+ 对应的命令行工具。缺少工具时可自行在终端运行 xcode-select --install。'
     receipt="$scratch/web"
-    run_start --no-open --no-build --project-file "$receipt" || stop_here 2
+    run_start --no-open --no-build --project-file "$receipt" || { fallback; stop_here 2; }
 fi
 if [[ ! -f "$receipt" || -L "$receipt" ]] || ! IFS= read -r resolved < "$receipt" ||
    [[ "$resolved" != /* || "${resolved:A}" != "$resolved" ||
-      ( "$resolved" != "${project:A}" && "$resolved" != "${project:A}-console" && "$resolved" != "${project:A}-v2" && "$resolved" != "${project:A}-console-v2" ) ||
+      ( "$resolved" != "${project:A}" && "$resolved" != "${project:A}-console" && "$resolved" != "${project:A}-v2" && "$resolved" != "${project:A}-console-v2" &&
+        "$resolved" != "${project:A}-v3" && "$resolved" != "${project:A}-v2-v3" &&
+        "$resolved" != "${project:A}-console-v3" && "$resolved" != "${project:A}-console-v2-v3" ) ||
       ! -f "$resolved/.yuliang-workshop.json" || ! -f "$resolved/scripts/start.py" ||
       ! -f "$resolved/assets/index.html" ]]; then
     print -r -- '无法确认本次生成的个人项目。已跳过本机接入和安装。'
@@ -81,9 +83,9 @@ if (( ! interactive_session )); then
 fi
 print -r -- ''
 print -r -- '回车或 0　只看离线示例，不读取本机任务'
-print -r -- '1　同意读取本机 AI 状态和标题，仅打开网页'
+print -r -- '1　选来源后读取状态、标题和可用额度，只打开网页'
 if (( built )); then
-    print -r -- '2　同意读取并安装、启动菜单栏'
+    print -r -- '2　选来源后读取，并安装、启动菜单栏'
     print -r -- '3　只安装菜单栏，暂不启动。以后打开时会读取本机状态'
     print -r -- "安装位置为 $HOME/Applications/余量.app。不会设置登录启动或覆盖同名应用。"
 fi
@@ -92,12 +94,29 @@ print -r -- '无需 Codex 或 agy。这里不发起模型任务，不修改系�
 IFS= read -r 'choice?请选择并按回车键。' || exit 0
 case "$choice" in
     0|'')
-        if (( built )); then run_start --no-build || fallback; fi
+        run_start --no-build || { fallback; stop_here 1; }
         exit 0 ;;
-    1) run_start --live --no-build || stop_here $?; exit 0 ;;
+    1) ;;
     2|3) if (( ! built )); then print -r -- '菜单栏尚未构建，已跳过。'; exit 2; fi ;;
     *) print -r -- '未选择接入或安装，已退出。'; exit 0 ;;
 esac
+scope=()
+if [[ "$choice" == 1 || "$choice" == 2 ]]; then
+    print -r -- '1 Codex　2 Cola　3 Antigravity　4 WorkBuddy　5 Gemini　6 Grok Bot'
+    print -r -- '只选一项会持续限制这台电脑上的新版余量，包括菜单栏与托盘，并停用会议。旧版不识别此限制，请先等任务结束并退出旧服务。'
+    print -r -- '恢复首次限定前的来源需另行确认，再在个人副本运行 python3 -I -B scripts/start.py --live --restore-sources --no-build。'
+    IFS= read -r 'source_choice?输入编号同意读取这一项。0 同意沿用已有范围（首次默认多来源），回车仅看示例。' || exit 0
+    sources=(Codex Cola Antigravity WorkBuddy Gemini 'Grok Bot')
+    case "$source_choice" in
+        [1-6]) scope=(--only "${sources[$source_choice]}") ;;
+        0) ;;
+        *) run_start --no-build || stop_here 1; exit 0 ;;
+    esac
+    if [[ "$choice" == 1 ]]; then
+        run_start --live --no-build "${scope[@]}" || stop_here $?
+        exit 0
+    fi
+fi
 app="$project/macos/build/余量.app"
 installer="$project/macos/install.sh"
 if [[ ! -f "$installer" || "${installer:A}" != "$installer" ||
@@ -107,7 +126,7 @@ if [[ ! -f "$installer" || "${installer:A}" != "$installer" ||
     stop_here 1
 fi
 if [[ "$choice" == 2 ]]; then
-    run_start --live --no-build --no-open || stop_here $?
+    run_start --live --no-build --no-open "${scope[@]}" || stop_here $?
 fi
 /bin/zsh -f "$installer" || stop_here $?
 if [[ "$choice" == 2 ]]; then

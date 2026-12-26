@@ -4,7 +4,7 @@ import os, tempfile, time, sys
 from unittest.mock import patch
 
 def run():
-    # Set the temporary HOME before importing the controller, which reloads its last meeting.
+    # Never consult the reader's controller, ledger or saved meetings.
     with tempfile.TemporaryDirectory(prefix='yuliang-play-') as folder, patch.dict(os.environ,HOME=folder,USERPROFILE=folder):
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         import meeting, attention
@@ -29,6 +29,13 @@ def run():
         if (result.get('stage')!='已交付' or calls!=roles or len(result['turns'])!=5 or
             attention.outcome(result)!='用这个开场吗？'):
             raise SystemExit('排练未通过，请检查讨论轮次、交接和待决定的提取。')
+        saved=meeting.history()
+        if (len(saved)!=1 or not saved[0]['needs'] or saved[0]['verify'] or
+                meeting.detail(saved[0]['id'])['final']!=lines[-1]):
+            raise SystemExit('排练未通过，请检查本机会议记录与中文读取。')
         print('排练通过。两轮讨论，提案与评审之间互传 4 次。最后只交给你一个决定。')
         print('要开真会，另查自己的 Codex 和反重力登录、模型权限、用量与材料范围。')
-if __name__=='__main__':run()
+if __name__=='__main__':
+    for stream in (sys.stdout,sys.stderr):
+        if hasattr(stream,'reconfigure'):stream.reconfigure(encoding='utf8')
+    run()

@@ -78,6 +78,7 @@ struct Canopy:View {
     @State private var allRows=false
     @State private var details=false
     @State private var showScope=false
+    @State private var peek=false
     private var d:Board?{tray.board}
     private var dark:Bool{theme == .dark}
     private var paper:Color{dark ? Color(0x202221):Color(0xf7f9fc)}
@@ -94,20 +95,22 @@ struct Canopy:View {
     private var candidates:[Work]{d?.items.filter{$0.candidate==true} ?? []}
     private var active:Int{d?.active.count ?? 0}
     private var replies:Int{d?.all.filter(\.unread).count ?? 0}
-    private var attentionCount:Int{issues.count+later.count+candidates.count}
+    private var silenced:[Reminder]{d?.attention.unresolved?.filter{$0.seen==true} ?? []}
+    private var attentionCount:Int{issues.count+later.count+candidates.count+silenced.count}
     private var heading:String{
         if !tray.fresh {return d==nil ? "正在读取状态":"读数待更新"}
         if tray.tab==3 {return "各家剩余额度"}
         if tray.focus {return "专注中 · "+timeText(d?.attention.focus ?? 0)+" 结束"}
         if !asks.isEmpty {return active>0 ? "\(active) 个进行中 · \(asks.count) 个待决定":"有 \(asks.count) 件事等你决定"}
+        if !issues.isEmpty {return "\(issues.count) 条记录待查"}
+        if !later.isEmpty || !silenced.isEmpty {return "\(later.count+silenced.count) 件已推迟或收起提醒"}
         if active>0 {return "\(active) 个进行中"+(replies>0 ? " · \(replies) 条新动态":"")}
         if replies>0 {return "\(replies) 条新动态"}
-        if !issues.isEmpty {return "\(issues.count) 条记录待查"}
         if !(d?.limited.isEmpty ?? true) {return "部分状态待核实"}
         return "暂无待决定事项"
     }
     private var card: Reminder? {
-        guard tray.fresh, tray.tab != 3, asks.indices.contains(questionIndex) else {return nil}
+        guard tray.fresh, (!tray.focus || peek), tray.tab != 3, asks.indices.contains(questionIndex) else {return nil}
         return asks[questionIndex]
     }
     private func visibleRows(_ rows:[Work])->[Work] {
@@ -130,7 +133,13 @@ struct Canopy:View {
                     hero
                     if !tray.fresh {offline}
                     if card != nil {questionBlock.padding(.horizontal,14).padding(.bottom,10)}
-                    if let d {
+                    if tray.focus && !peek {
+                        VStack(spacing:9){
+                            Text("提醒和额度已收起，结束后再看。").font(.system(size:13)).foregroundStyle(soft)
+                            Button("临时查看进度"){peek=true;tray.tab=1}.foregroundStyle(blue)
+                        }.padding(.vertical,18)
+                    } else if let d {
+                        if tray.focus {Button("收起进度"){peek=false;tray.tab=tray.homeTab}.foregroundStyle(blue).padding(.bottom,6)}
                         switcher(d)
                         VStack(spacing:0){
                             switch tray.tab {
@@ -148,7 +157,7 @@ struct Canopy:View {
                 strip(d)
                     .fixedSize(horizontal:false,vertical:true)
                     .background(GeometryReader{g in Color.clear.preference(key:SizeKey.self,value:g.size.height)})
-            } else if d != nil, tray.tab==3 {
+            } else if d != nil, tray.tab==3, !tray.focus || peek {
                 Button("用量明细与 Token 统计 ↗"){tray.open("usage")}
                     .foregroundStyle(soft).font(.system(size:12)).frame(height:34).padding(.bottom,7)
                     .background(GeometryReader{g in Color.clear.preference(key:SizeKey.self,value:g.size.height)})
@@ -159,6 +168,7 @@ struct Canopy:View {
         }.frame(width:390).frame(maxHeight:.infinity,alignment:.top)
         .foregroundStyle(ink).font(.system(size:13)).background(paper).clipShape(RoundedRectangle(cornerRadius:20,style:.continuous))
         .buttonStyle(SoftPress())
+        .onChange(of:tray.focus){_,_ in peek=false;member="";tray.expanded=nil;tray.confirm=nil;tray.tab=tray.homeTab}
         .onChange(of:tray.hidden){_,_ in fullProposal=false;member=""}
         .onChange(of:asks.map(\.rev)){_,_ in questionIndex=0;fullProposal=false}
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in login.refresh() }
@@ -201,7 +211,7 @@ struct Canopy:View {
     }
     private var offline:some View {
         HStack {Text(tray.problem.isEmpty ? "读数已过期":tray.problem).foregroundStyle(soft)
-            Spacer();Button("重新检查"){tray.retry()}.disabled(tray.loading)
+            Spacer();Button("重新检查"){tray.retry(manual:true)}.disabled(tray.loading)
         }.font(.system(size:12)).padding(.horizontal,20).padding(.vertical,9)
     }
     @ViewBuilder private var questionBlock:some View{
@@ -226,6 +236,7 @@ struct Canopy:View {
             if tray.hidden {
                 Button("显示问题与选项"){tray.privacy()}.padding(.vertical,5)
             }else{
+                if let end=r.expiresAt {Text(timeText(end)+" 前确认").font(.system(size:12)).foregroundStyle(amber)}
                 Text(r.title).font(.system(size:15.5,weight:.semibold)).lineLimit(fullProposal ? nil:2)
                 if let job,job.waiting {
                     let body=job.state=="review" ? job.answer ?? "":job.question ?? ""
@@ -251,7 +262,7 @@ struct Canopy:View {
                         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("更多任务操作")
                     }
                     Spacer(minLength:2)
-                    if !r.managed || (job?.at ?? 0)+1750>tray.now {
+                    if (r.expiresAt ?? .infinity)>tray.now+1850 {
                         Button {tray.reminder(r,"later")} label:{Image(systemName:"clock");Text("稍后 30 分钟")}.font(.system(size:12)).foregroundStyle(soft)
                     }
                     if let job,job.waiting {
@@ -262,7 +273,7 @@ struct Canopy:View {
                             }.help("立即派发下一轮文字任务，发出后不保证能撤回")
                         }
                     } else if r.meeting {
-                        Button("查看会议 ↗"){tray.open("room")}.foregroundStyle(blue)
+                        Button("查看会议 ↗"){tray.open(r.destination)}.foregroundStyle(blue)
                     } else if r.managed {
                         Button("查看任务 ↗"){tray.open("tasks")}.foregroundStyle(blue)
                     } else if let w=work,d?.launch.contains(w.app)==true {
@@ -393,6 +404,16 @@ struct Canopy:View {
         }
     }
     @ViewBuilder private func archive(_ d:Board)->some View {
+        if !silenced.isEmpty {
+            section("已收起提醒")
+            ForEach(silenced,id:\.rev){r in
+                HStack{
+                    Button(tray.hidden ? r.app:r.title){tray.open("handoff")}.lineLimit(1)
+                    Spacer()
+                    if !tray.hidden {Button("恢复"){tray.reminder(r,"undo")}.foregroundStyle(blue).disabled(!tray.showActions)}
+                }.padding(9)
+            }
+        }
         if !later.isEmpty {section("稍后提醒")}
         ForEach(later,id:\.rev){r in
             HStack{
@@ -405,7 +426,7 @@ struct Canopy:View {
         if !issues.isEmpty {section("中断或失败")}
         ForEach(issues,id:\.rev){r in
             if let w=d.all.first(where:{r.matches($0)}){line(w,reminder:r)}
-            else{Button(tray.hidden ? r.app:r.title){tray.open(r.meeting ? "room":"attention")}.padding(8)}
+            else{Button(tray.hidden ? r.app:r.title){tray.open(r.destination)}.padding(8)}
         }
         if !candidates.isEmpty {section("状态待核实")}
         ForEach(candidates,id:\.identity){w in line(w)}
@@ -488,7 +509,11 @@ struct Canopy:View {
                 }
             }
             if let r=reminder,!tray.hidden {
-                HStack{Button("稍后 30 分钟"){tray.reminder(r,"later")};Spacer();Button("已看过"){tray.reminder(r,"ack")}}.foregroundStyle(soft)
+                HStack{
+                    if (r.expiresAt ?? .infinity)>tray.now+1850 {Button("稍后 30 分钟"){tray.reminder(r,"later")}}
+                    Spacer()
+                    Button("已看过"){tray.reminder(r,"ack")}
+                }.foregroundStyle(soft)
             }
         }.font(.system(size:12.5,weight:.medium)).padding(.horizontal,13).padding(.bottom,13)
           .frame(maxWidth:.infinity,alignment:.leading).disabled(!tray.showActions)
@@ -647,13 +672,16 @@ struct Canopy:View {
             appearanceControl
             Spacer(minLength:0)
             Menu {
-                Button("后台文字任务"){tray.open("tasks")}
-                Button("项目会议室"){tray.open("room")}
+                Button("收工检查"){tray.open("handoff")}
+                if d?.only == nil || ["Codex","Antigravity"].contains(d?.only ?? "") {
+                    Button("后台文字任务"){tray.open("tasks")}
+                }
+                if d?.only == nil {Button("项目会议室"){tray.open("room")}}
                 Button("待办和变动"){tray.open("attention")}
                 Button("用量明细"){tray.open("usage")}
                 Divider()
                 Button("接入管理"){tray.open("manage")}
-                Button("刷新状态"){tray.refresh=true;tray.retry()}
+                Button("刷新状态"){tray.refresh=true;tray.retry(manual:true)}
                 Divider()
                 Picker("菜单外观", selection: Binding(get: { tray.trayAppearance }, set: tray.chooseAppearance)) {
                     ForEach(TrayAppearance.allCases, id: \.self) { mode in
